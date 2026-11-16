@@ -288,10 +288,8 @@ async def get_or_create_paciente(session, *, usuario: Usuario, fecha_nacimiento:
 
 async def asegurar_horarios_seed(session, medico: Medico) -> None:
     """Crea horarios lunes-viernes 9-13 hs, 30 min, si no existen ya."""
-    from sqlalchemy import select as sql_select
-
     existente = await session.scalar(
-        sql_select(HorarioMedico).where(HorarioMedico.id_medico == medico.id_medico).limit(1)
+        select(HorarioMedico).where(HorarioMedico.id_medico == medico.id_medico).limit(1)
     )
     if existente is not None:
         return  # ya tiene horarios: idempotente
@@ -364,7 +362,7 @@ async def main() -> None:
                 matricula=matricula,
             )
 
-        for email, nombre_especialidad, matricula in ASIGNACIONES_MEDICOS:
+        for email, _nombre_especialidad, _matricula in ASIGNACIONES_MEDICOS:
             medico_obj = await session.scalar(
                 select(Medico).where(Medico.id_usuario == usuarios[email].id_usuario)
             )
