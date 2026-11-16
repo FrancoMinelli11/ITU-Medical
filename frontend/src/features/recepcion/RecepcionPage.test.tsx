@@ -38,7 +38,9 @@ describe("RecepcionPage", () => {
 
     renderApp("/recepcion");
 
-    expect(await screen.findByRole("heading", { name: /módulo de recepción/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /módulo de recepción/i }),
+    ).toBeInTheDocument();
     expect(await screen.findByText(/lucas martínez/i)).toBeInTheDocument();
     expect(screen.getByText(/pediatría/i)).toBeInTheDocument();
     expect((await screen.findAllByText(/en tolerancia/i)).length).toBeGreaterThan(0);
@@ -57,15 +59,34 @@ describe("RecepcionPage", () => {
         // Regresión: el front debe enviar `q`, no `dni`.
         expect(new URL(request.url).searchParams.get("q")).toBe("38999111");
         const base = {
-          id_usuario: "u", email: "x@example.com", telefono: null,
-          fecha_nacimiento: null, habilitado: true, email_verificado: true,
+          id_usuario: "u",
+          email: "x@example.com",
+          telefono: null,
+          fecha_nacimiento: null,
+          habilitado: true,
+          email_verificado: true,
         };
         return HttpResponse.json({
           items: [
-            { ...base, id_paciente: "pac-000", dni: "20000000", nombre: "Camila", apellido: "Duarte" },
-            { ...base, id_paciente: "pac-123", dni: "38999111", nombre: "Federico", apellido: "Ríos" },
+            {
+              ...base,
+              id_paciente: "pac-000",
+              dni: "20000000",
+              nombre: "Camila",
+              apellido: "Duarte",
+            },
+            {
+              ...base,
+              id_paciente: "pac-123",
+              dni: "38999111",
+              nombre: "Federico",
+              apellido: "Ríos",
+            },
           ],
-          page: 1, page_size: 20, total: 2, pages: 1,
+          page: 1,
+          page_size: 20,
+          total: 2,
+          pages: 1,
         });
       }),
       http.get("*/api/v1/restricciones/paciente/pac-123", () =>
@@ -90,7 +111,9 @@ describe("RecepcionPage", () => {
     await user.click(botonBuscar);
 
     expect(await screen.findByText(/federico ríos/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /sancionar \(usuario rojo\)/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /sancionar \(usuario rojo\)/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/camila duarte/i)).not.toBeInTheDocument();
   });
 
@@ -170,10 +193,14 @@ describe("RecepcionPage", () => {
     const inputDni = await screen.findByPlaceholderText(/ingresá dni del paciente/i);
     await user.type(inputDni, "38999111");
 
-    const botonBuscarTurnos = screen.getByRole("button", { name: /buscar turnos de hoy/i });
+    const botonBuscarTurnos = screen.getByRole("button", {
+      name: /buscar turnos de hoy/i,
+    });
     await user.click(botonBuscarTurnos);
 
-    expect(await screen.findByText(/dr\(a\)\. maría lópez · pediatría/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/dr\(a\)\. maría lópez · pediatría/i),
+    ).toBeInTheDocument();
     const botonLlegada = screen.getByRole("button", { name: /registrar llegada/i });
     await user.click(botonLlegada);
 
@@ -201,8 +228,20 @@ describe("RecepcionPage", () => {
         };
         return HttpResponse.json({
           items: [
-            { ...base, id_paciente: "p-1", dni: "38999111", nombre: "Juan", apellido: "Perez" },
-            { ...base, id_paciente: "p-2", dni: "38999222", nombre: "Juana", apellido: "Perez" },
+            {
+              ...base,
+              id_paciente: "p-1",
+              dni: "38999111",
+              nombre: "Juan",
+              apellido: "Perez",
+            },
+            {
+              ...base,
+              id_paciente: "p-2",
+              dni: "38999222",
+              nombre: "Juana",
+              apellido: "Perez",
+            },
           ],
           page: 1,
           page_size: 20,
@@ -272,12 +311,62 @@ describe("RecepcionPage", () => {
     await user.click(botonAusente);
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /confirmar ausencia/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /confirmar ausencia/i }),
+    ).toBeInTheDocument();
 
     const botonConfirmar = screen.getByRole("button", { name: /marcar ausente/i });
     await user.click(botonConfirmar);
 
     expect(await screen.findByText(/turno marcado como ausente/i)).toBeInTheDocument();
     expect(ausenteTurnoId).toBe("t-ausente-1");
+  });
+
+  it("sugiere pacientes mientras se escribe, sin enviar el formulario", async () => {
+    const user = userEvent.setup();
+    simularCookieCsrf();
+    const consultas: string[] = [];
+
+    server.use(
+      http.post("*/api/v1/auth/refresh", () =>
+        HttpResponse.json(refreshDemo(usuarioDemo({ rol: "RECEPCIONISTA" }))),
+      ),
+      http.get("*/api/v1/recepcion/sala-espera", () => HttpResponse.json([])),
+      http.get("*/api/v1/solicitudes-cancelacion", () => HttpResponse.json([])),
+      http.get("*/api/v1/pacientes", ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q") ?? "";
+        consultas.push(q);
+        return HttpResponse.json({
+          items: [
+            {
+              id_paciente: "pac-123",
+              id_usuario: "u-123",
+              dni: "38999111",
+              nombre: "Federico",
+              apellido: "Ríos",
+              email: "federico@example.com",
+              telefono: null,
+              fecha_nacimiento: null,
+              habilitado: true,
+              email_verificado: true,
+            },
+          ],
+          page: 1,
+          page_size: 20,
+          total: 1,
+          pages: 1,
+        });
+      }),
+    );
+
+    renderApp("/recepcion");
+
+    const input = await screen.findByPlaceholderText(/ingresá dni del paciente/i);
+    await user.type(input, "Fede");
+
+    expect(
+      await screen.findByRole("button", { name: /federico ríos/i }),
+    ).toBeInTheDocument();
+    expect(consultas).toContain("Fede");
   });
 });
