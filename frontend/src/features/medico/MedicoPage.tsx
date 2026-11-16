@@ -9,7 +9,12 @@ import { useAuth } from "@/features/auth/useAuth";
 import type { EstadoTurno, TurnoResponse } from "@/features/turnos/types";
 import { formatPartesFecha } from "@/lib/dates";
 import { mensajeDeError } from "@/lib/problem";
-import { type HorarioItem, type HorarioOut, type MedicoOut, type NotaSeguimientoOut, medicoApi } from "./api";
+import {
+  type HorarioOut,
+  type MedicoOut,
+  type NotaSeguimientoOut,
+  medicoApi,
+} from "./api";
 
 const ESTADO_TONE: Record<EstadoTurno, StatusTone> = {
   RESERVADO: "blue",
@@ -26,20 +31,12 @@ function horaCorta(t: string): string {
   return t.slice(0, 5);
 }
 
-// ─── Panel: Gestión de Horarios ───────────────────────────────────────────────
+// ─── Panel: Mis horarios (solo lectura) ──────────────────────────────────────
 
 function PanelHorarios({ idMedico }: { idMedico: string }) {
   const [horarios, setHorarios] = useState<HorarioOut[]>([]);
   const [cargando, setCargando] = useState(true);
-  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [exito, setExito] = useState<string | null>(null);
-
-  // Formulario nuevo horario
-  const [diaNuevo, setDiaNuevo] = useState("0");
-  const [inicioNuevo, setInicioNuevo] = useState("09:00");
-  const [finNuevo, setFinNuevo] = useState("13:00");
-  const [duracionNueva, setDuracionNueva] = useState("30");
 
   const cargar = async () => {
     setCargando(true);
@@ -54,68 +51,9 @@ function PanelHorarios({ idMedico }: { idMedico: string }) {
     }
   };
 
-  useEffect(() => { void cargar(); }, [idMedico]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const toggleActivo = async (h: HorarioOut) => {
-    const actualizados: HorarioItem[] = horarios.map((x) => ({
-      dia_semana: x.dia_semana,
-      hora_inicio: x.hora_inicio,
-      hora_fin: x.hora_fin,
-      duracion_minutos: x.duracion_minutos,
-      activo: x.id_horario === h.id_horario ? !x.activo : x.activo,
-    }));
-    await guardarHorarios(actualizados);
-  };
-
-  const eliminarHorario = async (h: HorarioOut) => {
-    const actualizados: HorarioItem[] = horarios
-      .filter((x) => x.id_horario !== h.id_horario)
-      .map((x) => ({
-        dia_semana: x.dia_semana,
-        hora_inicio: x.hora_inicio,
-        hora_fin: x.hora_fin,
-        duracion_minutos: x.duracion_minutos,
-        activo: x.activo,
-      }));
-    await guardarHorarios(actualizados);
-  };
-
-  const agregarHorario = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const nuevo: HorarioItem = {
-      dia_semana: parseInt(diaNuevo),
-      hora_inicio: `${inicioNuevo}:00`,
-      hora_fin: `${finNuevo}:00`,
-      duracion_minutos: parseInt(duracionNueva),
-      activo: true,
-    };
-    const actualizados: HorarioItem[] = [
-      ...horarios.map((x) => ({
-        dia_semana: x.dia_semana,
-        hora_inicio: x.hora_inicio,
-        hora_fin: x.hora_fin,
-        duracion_minutos: x.duracion_minutos,
-        activo: x.activo,
-      })),
-      nuevo,
-    ];
-    await guardarHorarios(actualizados);
-  };
-
-  const guardarHorarios = async (items: HorarioItem[]) => {
-    setGuardando(true);
-    setError(null);
-    setExito(null);
-    try {
-      const res = await medicoApi.configurarHorarios(idMedico, items);
-      setHorarios(res);
-      setExito("Horarios actualizados correctamente.");
-    } catch (err) {
-      setError(mensajeDeError(err));
-    } finally {
-      setGuardando(false);
-    }
-  };
+  useEffect(() => {
+    void cargar();
+  }, [idMedico]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (cargando) {
     return (
@@ -134,22 +72,21 @@ function PanelHorarios({ idMedico }: { idMedico: string }) {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {error && <Alerta tipo="error">{error}</Alerta>}
-      {exito && <Alerta tipo="exito">{exito}</Alerta>}
 
-      {/* Tabla actual */}
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h2>Horarios de atención configurados</h2>
-            <p>Los slots disponibles para reservar se generan a partir de estos horarios.</p>
+            <h2>Mis horarios de atención</h2>
+            <p>
+              Los turnos disponibles para reservar se generan a partir de estos horarios.
+            </p>
           </div>
           <button
             type="button"
             className="icon-button"
             onClick={() => void cargar()}
-            disabled={cargando || guardando}
             aria-label="Actualizar"
           >
             <Icon name="refresh" size={17} />
@@ -167,111 +104,32 @@ function PanelHorarios({ idMedico }: { idMedico: string }) {
                   {items.map((h) => (
                     <div
                       key={h.id_horario}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
+                      className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
                     >
-                      <div className="flex items-center gap-3">
-                        <Status tone={h.activo ? "green" : "gray"}>
-                          {h.activo ? "Activo" : "Inactivo"}
-                        </Status>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {horaCorta(h.hora_inicio)} – {horaCorta(h.hora_fin)}
-                        </span>
-                        <span className="text-xs text-slate-500">
-                          Turnos cada {h.duracion_minutos} min
-                        </span>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          className="secondary text-xs py-1 px-3"
-                          disabled={guardando}
-                          onClick={() => void toggleActivo(h)}
-                        >
-                          {h.activo ? "Desactivar" : "Activar"}
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary text-xs py-1 px-3"
-                          disabled={guardando}
-                          onClick={() => void eliminarHorario(h)}
-                        >
-                          Eliminar
-                        </button>
-                      </div>
+                      <Status tone={h.activo ? "green" : "gray"}>
+                        {h.activo ? "Activo" : "Inactivo"}
+                      </Status>
+                      <span className="text-sm font-semibold text-slate-900">
+                        {horaCorta(h.hora_inicio)} – {horaCorta(h.hora_fin)}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        Turnos cada {h.duracion_minutos} min
+                      </span>
                     </div>
                   ))}
                 </div>
               </div>
-            )
+            ),
           )}
-          {horarios.length === 0 && (
-            <p className="text-sm text-slate-500 italic">
-              No hay horarios configurados. Agregá uno abajo.
-            </p>
-          )}
-        </div>
-      </section>
 
-      {/* Formulario agregar */}
-      <section className="panel">
-        <div className="panel-head">
-          <div>
-            <h2>Agregar nuevo bloque horario</h2>
-            <p>Definí el día, horario y duración de cada turno.</p>
-          </div>
+          {horarios.length === 0 && (
+            <p className="text-sm text-slate-500 italic">No hay horarios configurados.</p>
+          )}
+
+          <p className="text-xs text-slate-500 border-t border-slate-100 pt-3">
+            La configuración de horarios está a cargo de la administración (RF-17).
+          </p>
         </div>
-        <form onSubmit={(e) => void agregarHorario(e)} className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Día</label>
-            <select
-              value={diaNuevo}
-              onChange={(e) => setDiaNuevo(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
-            >
-              {DIAS.map((nombre, i) => (
-                <option key={i} value={i}>{nombre}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Desde</label>
-            <input
-              type="time"
-              value={inicioNuevo}
-              onChange={(e) => setInicioNuevo(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Hasta</label>
-            <input
-              type="time"
-              value={finNuevo}
-              onChange={(e) => setFinNuevo(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Duración (min)</label>
-            <select
-              value={duracionNueva}
-              onChange={(e) => setDuracionNueva(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
-            >
-              {[15, 20, 30, 45, 60].map((d) => (
-                <option key={d} value={d}>{d} min</option>
-              ))}
-            </select>
-          </div>
-          <div className="col-span-2 sm:col-span-4 flex justify-end">
-            <button type="submit" className="primary" disabled={guardando}>
-              <Icon name="plus" size={16} />
-              {guardando ? "Guardando..." : "Agregar Horario"}
-            </button>
-          </div>
-        </form>
       </section>
     </div>
   );
@@ -281,17 +139,22 @@ function PanelHorarios({ idMedico }: { idMedico: string }) {
 
 export function MedicoPage() {
   const { usuario } = useAuth();
+  const esAdmin = usuario?.rol === "ADMINISTRADOR";
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
   const [pestaña, setPestaña] = useState<"consultorio" | "horarios">(
-    tabParam === "horarios" ? "horarios" : "consultorio",
+    !esAdmin && tabParam === "horarios" ? "horarios" : "consultorio",
   );
 
   useEffect(() => {
+    if (esAdmin) {
+      setPestaña("consultorio");
+      return;
+    }
     if (tabParam === "horarios" || tabParam === "consultorio") {
       setPestaña(tabParam);
     }
-  }, [tabParam]);
+  }, [tabParam, esAdmin]);
 
   const [miPerfil, setMiPerfil] = useState<MedicoOut | null>(null);
   const [cargandoPerfil, setCargandoPerfil] = useState(true);
@@ -312,9 +175,12 @@ export function MedicoPage() {
   const [error, setError] = useState<string | null>(null);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
 
-  // Cargar perfil del médico actual
+  // Cargar perfil del médico actual (el admin no tiene ficha de médico)
   useEffect(() => {
-    if (!usuario) return;
+    if (!usuario || esAdmin) {
+      setCargandoPerfil(false);
+      return;
+    }
     async function cargarPerfil() {
       setCargandoPerfil(true);
       try {
@@ -327,7 +193,7 @@ export function MedicoPage() {
       }
     }
     void cargarPerfil();
-  }, [usuario]);
+  }, [usuario, esAdmin]);
 
   // Cargar turnos del médico
   const cargarTurnos = async () => {
@@ -433,9 +299,11 @@ export function MedicoPage() {
     : null;
   const nomPac = turnoSeleccionado?.paciente_nombre || "";
   const apePac = turnoSeleccionado?.paciente_apellido || "";
-  const inicialesPaciente = turnoSeleccionado && (nomPac || apePac)
-    ? `${nomPac.charAt(0)}${apePac.charAt(0)}`.toUpperCase()
-    : "P";
+  const inicialesPaciente =
+    turnoSeleccionado && (nomPac || apePac)
+      ? `${nomPac.charAt(0)}${apePac.charAt(0)}`.toUpperCase()
+      : "P";
+  const pestañaActiva = esAdmin ? "consultorio" : pestaña;
 
   return (
     <>
@@ -443,39 +311,45 @@ export function MedicoPage() {
         <div>
           <p>ITU MEDICAL</p>
           <h1>Consultorio médico</h1>
-          <span>Agenda del día, seguimiento de pacientes y configuración de horarios.</span>
+          <span>
+            {esAdmin
+              ? "Agenda de todos los profesionales y seguimiento de la atención."
+              : "Agenda del día, seguimiento de pacientes y consulta de tus horarios."}
+          </span>
         </div>
       </div>
 
       {error && <Alerta tipo="error">{error}</Alerta>}
       {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
 
-      {/* Pestañas */}
-      <div className="admin-tabs">
-        <button
-          type="button"
-          className={pestaña === "consultorio" ? "active" : ""}
-          onClick={() => {
-            setPestaña("consultorio");
-            setSearchParams({ tab: "consultorio" });
-          }}
-        >
-          Consultorio del Día
-        </button>
-        <button
-          type="button"
-          className={pestaña === "horarios" ? "active" : ""}
-          onClick={() => {
-            setPestaña("horarios");
-            setSearchParams({ tab: "horarios" });
-          }}
-        >
-          Mis Horarios de Atención
-        </button>
-      </div>
+      {/* Pestañas (el administrador gestiona horarios desde /admin) */}
+      {!esAdmin && (
+        <div className="admin-tabs">
+          <button
+            type="button"
+            className={pestaña === "consultorio" ? "active" : ""}
+            onClick={() => {
+              setPestaña("consultorio");
+              setSearchParams({ tab: "consultorio" });
+            }}
+          >
+            Consultorio del Día
+          </button>
+          <button
+            type="button"
+            className={pestaña === "horarios" ? "active" : ""}
+            onClick={() => {
+              setPestaña("horarios");
+              setSearchParams({ tab: "horarios" });
+            }}
+          >
+            Mis Horarios de Atención
+          </button>
+        </div>
+      )}
 
       {/* PESTAÑA: CONSULTORIO */}
-      {pestaña === "consultorio" && (
+      {pestañaActiva === "consultorio" && (
         <div className="consult-layout">
           {/* Panel Izquierdo: Agenda de Hoy */}
           <aside className="agenda-panel">
@@ -524,7 +398,9 @@ export function MedicoPage() {
                   >
                     <time>{hora}</time>
                     <span>
-                      <b>{t.paciente_nombre} {t.paciente_apellido}</b>
+                      <b>
+                        {t.paciente_nombre} {t.paciente_apellido}
+                      </b>
                       <small>{t.especialidad_nombre}</small>
                     </span>
                     {t.estado === "EN_ESPERA" && <i />}
@@ -546,7 +422,10 @@ export function MedicoPage() {
                         ? "PACIENTE EN SALA DE ESPERA"
                         : "TURNO PROGRAMADO"}
                     </span>
-                    <h2>{turnoSeleccionado.paciente_nombre} {turnoSeleccionado.paciente_apellido}</h2>
+                    <h2>
+                      {turnoSeleccionado.paciente_nombre}{" "}
+                      {turnoSeleccionado.paciente_apellido}
+                    </h2>
                     <p>DNI {turnoSeleccionado.paciente_dni}</p>
                   </div>
                   <Status tone={ESTADO_TONE[turnoSeleccionado.estado]}>
@@ -587,7 +466,9 @@ export function MedicoPage() {
                 <div className="notes-head">
                   <div>
                     <h3>Notas de seguimiento</h3>
-                    <p>Información confidencial de evolución clínica para este paciente.</p>
+                    <p>
+                      Información confidencial de evolución clínica para este paciente.
+                    </p>
                   </div>
                 </div>
 
@@ -621,9 +502,10 @@ export function MedicoPage() {
                     {notas.map((n) => {
                       const nomMed = n.medico_nombre || "";
                       const apeMed = n.medico_apellido || "";
-                      const inicialesMed = nomMed || apeMed
-                        ? `${nomMed.charAt(0)}${apeMed.charAt(0)}`.toUpperCase()
-                        : "DR";
+                      const inicialesMed =
+                        nomMed || apeMed
+                          ? `${nomMed.charAt(0)}${apeMed.charAt(0)}`.toUpperCase()
+                          : "DR";
                       const partesNota = formatPartesFecha(n.fecha_creacion);
 
                       return (
@@ -632,7 +514,9 @@ export function MedicoPage() {
                             <div className="flex items-center gap-2">
                               <span>{inicialesMed}</span>
                               <p>
-                                <b>Dr(a). {nomMed} {apeMed}</b>
+                                <b>
+                                  Dr(a). {nomMed} {apeMed}
+                                </b>
                                 <small>
                                   {partesNota.diaMesTexto} · {partesNota.horaTexto} hs
                                 </small>
@@ -658,15 +542,16 @@ export function MedicoPage() {
               </>
             ) : (
               <div className="py-12 text-center text-slate-500 text-sm">
-                Seleccioná un turno de la agenda izquierda para ver el historial y registrar la atención.
+                Seleccioná un turno de la agenda izquierda para ver el historial y
+                registrar la atención.
               </div>
             )}
           </section>
         </div>
       )}
 
-      {/* PESTAÑA: HORARIOS */}
-      {pestaña === "horarios" && (
+      {/* PESTAÑA: HORARIOS (solo médicos; el admin usa /admin) */}
+      {!esAdmin && pestañaActiva === "horarios" && (
         <>
           {cargandoPerfil ? (
             <div className="space-y-3 py-4">
@@ -690,7 +575,9 @@ export function MedicoPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Modificar Anotación Médica</h3>
+            <h3 className="text-lg font-bold text-slate-900">
+              Modificar Anotación Médica
+            </h3>
             <form onSubmit={handleGuardarEdicion} className="space-y-3">
               <textarea
                 rows={4}
