@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -151,7 +151,12 @@ describe("RecepcionPage", () => {
       ),
       http.get("*/api/v1/turnos", ({ request }) => {
         const url = new URL(request.url);
-        expect(url.searchParams.get("id_paciente")).toBe("pac-123");
+        const idPaciente = url.searchParams.get("id_paciente");
+        // El panel de reservados del día consulta sin id_paciente al montar.
+        if (!idPaciente) {
+          return HttpResponse.json({ total: 0, items: [] });
+        }
+        expect(idPaciente).toBe("pac-123");
         expect(url.searchParams.get("estado")).toBe("RESERVADO");
         return HttpResponse.json({
           total: 1,
@@ -368,5 +373,149 @@ describe("RecepcionPage", () => {
       await screen.findByRole("button", { name: /federico ríos/i }),
     ).toBeInTheDocument();
     expect(consultas).toContain("Fede");
+  });
+
+  it("muestra los turnos reservados de hoy y permite registrar la llegada", async () => {
+    const user = userEvent.setup();
+    simularCookieCsrf();
+    let llamadaLlegadaTurnoId: string | null = null;
+
+    server.use(
+      http.post("*/api/v1/auth/refresh", () =>
+        HttpResponse.json(refreshDemo(usuarioDemo({ rol: "RECEPCIONISTA" }))),
+      ),
+      http.get("*/api/v1/recepcion/sala-espera", () => HttpResponse.json([])),
+      http.get("*/api/v1/solicitudes-cancelacion", () => HttpResponse.json([])),
+      http.get("*/api/v1/turnos", ({ request }) => {
+        // El panel debe pedir los RESERVADO del día local, no todos los turnos.
+        const url = new URL(request.url);
+        expect(url.searchParams.get("estado")).toBe("RESERVADO");
+        const desde = url.searchParams.get("fecha_desde");
+        expect(desde).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(url.searchParams.get("fecha_hasta")).toBe(desde);
+        return HttpResponse.json({
+          total: 1,
+          items: [
+            {
+              id_turno: "turno-reservado-1",
+              id_paciente: "pac-1",
+              id_medico: "med-1",
+              fecha_hora: "2026-11-16T12:00:00Z",
+              duracion_minutos: 30,
+              estado: "RESERVADO",
+              fecha_hora_llegada: null,
+              fecha_hora_cancelacion: null,
+              motivo_cancelacion: null,
+              detalle_cancelacion: null,
+              medico_nombre: "María",
+              medico_apellido: "López",
+              especialidad_nombre: "Pediatría",
+              paciente_nombre: "Lucas",
+              paciente_apellido: "Martínez",
+              paciente_dni: "44111222",
+              fecha_creacion: "2026-11-10T10:00:00Z",
+            },
+          ],
+        });
+      }),
+      http.post("*/api/v1/recepcion/turnos/:id/llegada", ({ params }) => {
+        llamadaLlegadaTurnoId = params.id as string;
+        return HttpResponse.json({
+          id_turno: params.id,
+          estado: "EN_ESPERA",
+          fecha_hora_llegada: new Date().toISOString(),
+        });
+      }),
+    );
+
+    renderApp("/recepcion");
+
+    expect(
+      await screen.findByRole("heading", { name: /turnos reservados para hoy/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/lucas martínez/i)).toBeInTheDocument();
+    expect(screen.getByText(/dr\(a\)\. maría lópez/i)).toBeInTheDocument();
+    expect(screen.getByText(/pediatría/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /registrar llegada/i }));
+
+    expect(await screen.findByText(/llegada registrada con éxito/i)).toBeInTheDocument();
+    expect(llamadaLlegadaTurnoId).toBe("turno-reservado-1");
+  });
+
+  it("descarta sugerencias viejas si una respuesta anterior llega tarde", async () => {
+    const user = userEvent.setup();
+    simularCookieCsrf();
+    const consultas: string[] = [];
+    const pendiente = { resolver: null as (() => void) | null };
+
+    const paciente = (idPaciente: string, nombre: string, apellido: string) => ({
+      id_paciente: idPaciente,
+      id_usuario: `u-${idPaciente}`,
+      dni: "38999111",
+      email: "x@example.com",
+      nombre,
+      apellido,
+      telefono: null,
+      fecha_nacimiento: null,
+      habilitado: true,
+      email_verificado: true,
+    });
+
+    server.use(
+      http.post("*/api/v1/auth/refresh", () =>
+        HttpResponse.json(refreshDemo(usuarioDemo({ rol: "RECEPCIONISTA" }))),
+      ),
+      http.get("*/api/v1/recepcion/sala-espera", () => HttpResponse.json([])),
+      http.get("*/api/v1/solicitudes-cancelacion", () => HttpResponse.json([])),
+      http.get("*/api/v1/pacientes", async ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q") ?? "";
+        consultas.push(q);
+
+        if (q === "flo") {
+          // La primera búsqueda queda colgada a propósito.
+          await new Promise<void>((resolve) => {
+            pendiente.resolver = resolve;
+          });
+          return HttpResponse.json({
+            items: [paciente("pac-vieja", "Florencia", "Vieja")],
+            page: 1,
+            page_size: 20,
+            total: 1,
+            pages: 1,
+          });
+        }
+
+        return HttpResponse.json({
+          items: [paciente("pac-nueva", "Florencia", "Nueva")],
+          page: 1,
+          page_size: 20,
+          total: 1,
+          pages: 1,
+        });
+      }),
+    );
+
+    renderApp("/recepcion");
+
+    const input = await screen.findByPlaceholderText(/ingresá dni del paciente/i);
+    await user.type(input, "flo");
+    await waitFor(() => expect(consultas).toContain("flo"));
+
+    // Nueva búsqueda mientras la anterior sigue en vuelo.
+    await user.type(input, "x");
+    expect(
+      await screen.findByRole("button", { name: /florencia nueva/i }),
+    ).toBeInTheDocument();
+
+    // La respuesta vieja llega última: no debe pisar el resultado nuevo.
+    await act(async () => {
+      pendiente.resolver?.();
+    });
+
+    expect(screen.queryByText(/florencia vieja/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /florencia nueva/i }),
+    ).toBeInTheDocument();
   });
 });

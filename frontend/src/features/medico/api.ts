@@ -14,11 +14,22 @@ export interface HorarioItem {
   activo: boolean;
 }
 
+export interface FiltrosTurnos {
+  idMedico?: string;
+  estado?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  tamanoPagina?: number;
+}
+
 export const medicoApi = {
-  async obtenerTurnos(idMedico?: string, estado?: string): Promise<TurnosListResponse> {
+  async obtenerTurnos(filtros: FiltrosTurnos = {}): Promise<TurnosListResponse> {
     const params = new URLSearchParams();
-    if (idMedico) params.append("id_medico", idMedico);
-    if (estado) params.append("estado", estado);
+    if (filtros.idMedico) params.append("id_medico", filtros.idMedico);
+    if (filtros.estado) params.append("estado", filtros.estado);
+    if (filtros.fechaDesde) params.append("fecha_desde", filtros.fechaDesde);
+    if (filtros.fechaHasta) params.append("fecha_hasta", filtros.fechaHasta);
+    if (filtros.tamanoPagina) params.append("tamano_pagina", String(filtros.tamanoPagina));
     const query = params.toString() ? `?${params.toString()}` : "";
     return clienteApi.get<TurnosListResponse>(`/turnos${query}`);
   },

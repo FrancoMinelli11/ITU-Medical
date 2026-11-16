@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Alerta } from "@/components/ui/Alerta";
 import { Icon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { formatFecha, formatHora } from "@/lib/dates";
+import { fechaBuenosAiresDesdeHoy, fechaHoyBuenosAires, formatFecha, formatHora } from "@/lib/dates";
 import { mensajeDeError } from "@/lib/problem";
 import { turnosApi } from "./api";
 import type { Especialidad, Medico, SlotDisponibilidad } from "./types";
@@ -74,12 +74,11 @@ export function ReservarTurnoPage() {
     void cargarMedicos();
   }, [idEspecialidad]);
 
-  // Fechas disponibles: mañana hasta +14 días en Buenos Aires
-  const formatoDia = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  });
-  const fechasDisponibles = Array.from({ length: 14 }, (_, i) =>
-    formatoDia.format(new Date(Date.now() + (i + 1) * 24 * 3600 * 1000)),
+  // Fechas disponibles: hoy hasta +14 días en Buenos Aires. El backend descarta
+  // los horarios que ya pasaron, así que hoy solo muestra slots futuros.
+  const hoy = fechaHoyBuenosAires();
+  const fechasDisponibles = Array.from({ length: 15 }, (_, i) =>
+    fechaBuenosAiresDesdeHoy(i),
   );
 
   // Cargar disponibilidad al seleccionar médico y fecha
@@ -238,6 +237,7 @@ export function ReservarTurnoPage() {
                     <option value="">Seleccioná una fecha...</option>
                     {fechasDisponibles.map((f) => (
                       <option key={f} value={f}>
+                        {f === hoy ? "Hoy · " : ""}
                         {formatFecha(`${f}T12:00:00-03:00`)}
                       </option>
                     ))}

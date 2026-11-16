@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Alerta } from "@/components/ui/Alerta";
@@ -7,7 +7,7 @@ import { ModalConfirmacion } from "@/components/ui/ModalConfirmacion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Status } from "@/components/ui/Status";
 import type { TurnoResponse } from "@/features/turnos/types";
-import { formatPartesFecha } from "@/lib/dates";
+import { fechaHoyBuenosAires, formatPartesFecha } from "@/lib/dates";
 import { mensajeDeError } from "@/lib/problem";
 import {
   type PacienteItem,
@@ -41,10 +41,15 @@ export function RecepcionPage() {
   const [salaEspera, setSalaEspera] = useState<TurnoEnEsperaResponse[]>([]);
   const [cargandoEspera, setCargandoEspera] = useState(false);
 
+  // Turnos reservados para hoy (aún sin llegada registrada)
+  const [turnosReservadosHoy, setTurnosReservadosHoy] = useState<TurnoResponse[]>([]);
+  const [cargandoReservadosHoy, setCargandoReservadosHoy] = useState(false);
+
   // Estado Llegada de Pacientes (Typeahead)
   const [dniBusquedaLlegada, setDniBusquedaLlegada] = useState("");
   const [sugerenciasLlegada, setSugerenciasLlegada] = useState<PacienteItem[]>([]);
   const [buscandoSugerenciasLlegada, setBuscandoSugerenciasLlegada] = useState(false);
+  const secuenciaSugerenciasLlegada = useRef(0);
   const [buscandoPacienteLlegada, setBuscandoPacienteLlegada] = useState(false);
   const [pacienteLlegada, setPacienteLlegada] = useState<PacienteItem | null>(null);
   const [turnosHoyPaciente, setTurnosHoyPaciente] = useState<TurnoResponse[]>([]);
@@ -55,6 +60,7 @@ export function RecepcionPage() {
   const [dniBusqueda, setDniBusqueda] = useState("");
   const [sugerenciasPacientes, setSugerenciasPacientes] = useState<PacienteItem[]>([]);
   const [buscandoSugerenciasPacientes, setBuscandoSugerenciasPacientes] = useState(false);
+  const secuenciaSugerenciasPacientes = useRef(0);
   const [pacienteSeleccionado, setPacienteSeleccionado] = useState<PacienteItem | null>(null);
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [esUsuarioRojo, setEsUsuarioRojo] = useState(false);
@@ -106,6 +112,19 @@ export function RecepcionPage() {
     }
   };
 
+  // Cargar turnos reservados para hoy
+  const cargarTurnosReservadosHoy = async () => {
+    setCargandoReservadosHoy(true);
+    try {
+      const res = await recepcionApi.listarTurnosReservadosDelDia();
+      setTurnosReservadosHoy(res.items);
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      setCargandoReservadosHoy(false);
+    }
+  };
+
   // Cargar solicitudes de cancelación
   const cargarSolicitudes = async () => {
     setCargandoSolicitudes(true);
@@ -121,6 +140,7 @@ export function RecepcionPage() {
 
   useEffect(() => {
     void cargarSalaEspera();
+    void cargarTurnosReservadosHoy();
     void cargarSolicitudes();
   }, []);
 
@@ -128,20 +148,32 @@ export function RecepcionPage() {
 
   useEffect(() => {
     const q = dniBusquedaLlegada.trim();
+    const secuencia = ++secuenciaSugerenciasLlegada.current;
+
     if (!q || pacienteLlegada?.dni === q) {
       setSugerenciasLlegada([]);
+      setBuscandoSugerenciasLlegada(false);
       return;
     }
 
+    // Limpiar resultados previos: los del texto anterior ya no aplican
+    setSugerenciasLlegada([]);
+    setBuscandoSugerenciasLlegada(true);
+
     const timer = setTimeout(async () => {
-      setBuscandoSugerenciasLlegada(true);
       try {
         const res = await recepcionApi.buscarPacientes(q);
+        // Descartar respuestas de búsquedas que quedaron atrás
+        if (secuencia !== secuenciaSugerenciasLlegada.current) return;
         setSugerenciasLlegada(res.items);
       } catch {
-        setSugerenciasLlegada([]);
+        if (secuencia === secuenciaSugerenciasLlegada.current) {
+          setSugerenciasLlegada([]);
+        }
       } finally {
-        setBuscandoSugerenciasLlegada(false);
+        if (secuencia === secuenciaSugerenciasLlegada.current) {
+          setBuscandoSugerenciasLlegada(false);
+        }
       }
     }, 250);
 
@@ -155,9 +187,7 @@ export function RecepcionPage() {
     setError(null);
     setCargandoTurnosHoy(true);
 
-    const fechaHoy = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Argentina/Buenos_Aires",
-    }).format(new Date());
+    const fechaHoy = fechaHoyBuenosAires();
 
     try {
       const resTurnos = await recepcionApi.listarTurnosDelPaciente(p.id_paciente, fechaHoy);
@@ -211,6 +241,7 @@ export function RecepcionPage() {
       await recepcionApi.registrarLlegada(idTurno);
       setMensajeExito("Llegada registrada con éxito. El paciente ingresó a la sala de espera.");
       setTurnosHoyPaciente((prev) => prev.filter((t) => t.id_turno !== idTurno));
+      setTurnosReservadosHoy((prev) => prev.filter((t) => t.id_turno !== idTurno));
       void cargarSalaEspera();
     } catch (err) {
       setError(mensajeDeError(err));
@@ -223,20 +254,32 @@ export function RecepcionPage() {
 
   useEffect(() => {
     const q = dniBusqueda.trim();
+    const secuencia = ++secuenciaSugerenciasPacientes.current;
+
     if (!q || pacienteSeleccionado?.dni === q) {
       setSugerenciasPacientes([]);
+      setBuscandoSugerenciasPacientes(false);
       return;
     }
 
+    // Limpiar resultados previos: los del texto anterior ya no aplican
+    setSugerenciasPacientes([]);
+    setBuscandoSugerenciasPacientes(true);
+
     const timer = setTimeout(async () => {
-      setBuscandoSugerenciasPacientes(true);
       try {
         const res = await recepcionApi.buscarPacientes(q);
+        // Descartar respuestas de búsquedas que quedaron atrás
+        if (secuencia !== secuenciaSugerenciasPacientes.current) return;
         setSugerenciasPacientes(res.items);
       } catch {
-        setSugerenciasPacientes([]);
+        if (secuencia === secuenciaSugerenciasPacientes.current) {
+          setSugerenciasPacientes([]);
+        }
       } finally {
-        setBuscandoSugerenciasPacientes(false);
+        if (secuencia === secuenciaSugerenciasPacientes.current) {
+          setBuscandoSugerenciasPacientes(false);
+        }
       }
     }, 250);
 
@@ -636,6 +679,104 @@ export function RecepcionPage() {
                 </div>
               )}
             </div>
+          </section>
+
+          {/* Turnos reservados para hoy (RF-07, RF-11) */}
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Turnos reservados para hoy</h2>
+                <p>
+                  Pacientes que todavía no registraron su llegada. Podés registrar la llegada
+                  directamente desde acá.
+                </p>
+              </div>
+              <div className="panel-tools">
+                <span className="text-xs font-semibold text-slate-500">
+                  {turnosReservadosHoy.length} reservado(s)
+                </span>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => void cargarTurnosReservadosHoy()}
+                  disabled={cargandoReservadosHoy}
+                  aria-label="Actualizar turnos reservados de hoy"
+                >
+                  <Icon name="refresh" />
+                </button>
+              </div>
+            </div>
+
+            {cargandoReservadosHoy ? (
+              <div className="space-y-3 p-6">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ) : turnosReservadosHoy.length === 0 ? (
+              <div className="empty-action">
+                <span>
+                  <Icon name="calendar" size={28} />
+                </span>
+                <h3>No hay turnos reservados para hoy</h3>
+                <p>Las reservas del día van a aparecer acá para registrar la llegada.</p>
+              </div>
+            ) : (
+              <div className="patient-table">
+                <div className="table-row table-header">
+                  <span>PACIENTE</span>
+                  <span>TURNO</span>
+                  <span>PROFESIONAL</span>
+                  <span>ESTADO</span>
+                  <span />
+                </div>
+
+                {turnosReservadosHoy.map((t) => {
+                  const nombre = t.paciente_nombre ?? "Paciente";
+                  const apellido = t.paciente_apellido ?? "";
+                  const iniciales = `${nombre.charAt(0)}${apellido.charAt(0)}`.toUpperCase();
+                  const partesTurno = formatPartesFecha(t.fecha_hora);
+
+                  return (
+                    <div className="table-row" key={t.id_turno}>
+                      <span className="patient">
+                        <i>{iniciales}</i>
+                        <b>
+                          {t.paciente_nombre} {t.paciente_apellido}
+                          <small>DNI {t.paciente_dni}</small>
+                        </b>
+                      </span>
+
+                      <span>
+                        <b>{partesTurno.horaTexto} hs</b>
+                        <small>{partesTurno.diaMesTexto}</small>
+                      </span>
+
+                      <span>
+                        <b>Dr(a). {t.medico_nombre} {t.medico_apellido}</b>
+                        <small>{t.especialidad_nombre}</small>
+                      </span>
+
+                      <span>
+                        <Status tone="blue">RESERVADO</Status>
+                      </span>
+
+                      <span>
+                        <button
+                          type="button"
+                          className="row-action"
+                          disabled={registrandoLlegadaId === t.id_turno}
+                          onClick={() => void handleRegistrarLlegadaTurno(t.id_turno)}
+                        >
+                          {registrandoLlegadaId === t.id_turno
+                            ? "Registrando..."
+                            : "Registrar llegada"}
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Tabla de sala de espera */}

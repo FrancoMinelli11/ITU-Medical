@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Status, type StatusTone } from "@/components/ui/Status";
 import { useAuth } from "@/features/auth/useAuth";
 import type { EstadoTurno, TurnoResponse } from "@/features/turnos/types";
-import { formatPartesFecha } from "@/lib/dates";
+import { fechaHoyBuenosAires, formatPartesFecha } from "@/lib/dates";
 import { mensajeDeError } from "@/lib/problem";
 import {
   type HorarioOut,
@@ -195,16 +195,24 @@ export function MedicoPage() {
     void cargarPerfil();
   }, [usuario, esAdmin]);
 
-  // Cargar turnos del médico
+  // Cargar turnos del médico: la agenda es siempre la del día de hoy en Buenos Aires
   const cargarTurnos = async () => {
     setCargandoTurnos(true);
     setError(null);
+    const hoy = fechaHoyBuenosAires();
     try {
-      const res = await medicoApi.obtenerTurnos();
+      const res = await medicoApi.obtenerTurnos({
+        fechaDesde: hoy,
+        fechaHasta: hoy,
+        tamanoPagina: 100,
+      });
       setTurnos(res.items);
-      if (res.items.length > 0 && !turnoSeleccionado) {
-        setTurnoSeleccionado(res.items[0]);
-      }
+      // Si el turno seleccionado ya no está en la agenda, elegir el primero disponible
+      setTurnoSeleccionado((actual) =>
+        actual && res.items.some((t) => t.id_turno === actual.id_turno)
+          ? actual
+          : (res.items[0] ?? null),
+      );
     } catch (err) {
       setError(mensajeDeError(err));
     } finally {
@@ -214,7 +222,6 @@ export function MedicoPage() {
 
   useEffect(() => {
     void cargarTurnos();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Cargar notas al seleccionar paciente

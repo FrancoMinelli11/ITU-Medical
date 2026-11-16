@@ -15,8 +15,14 @@ describe("MedicoPage", () => {
       http.post("*/api/v1/auth/refresh", () =>
         HttpResponse.json(refreshDemo(usuarioDemo({ rol: "MEDICO", nombre: "Doctor" }))),
       ),
-      http.get("*/api/v1/turnos", () =>
-        HttpResponse.json({
+      http.get("*/api/v1/turnos", ({ request }) => {
+        // La agenda del médico debe pedir únicamente el día de hoy.
+        const url = new URL(request.url);
+        const desde = url.searchParams.get("fecha_desde");
+        const hasta = url.searchParams.get("fecha_hasta");
+        expect(desde).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(hasta).toBe(desde);
+        return HttpResponse.json({
           total: 1,
           items: [
             {
@@ -39,8 +45,8 @@ describe("MedicoPage", () => {
               fecha_creacion: "2026-11-10T00:00:00Z",
             },
           ],
-        }),
-      ),
+        });
+      }),
       http.get("*/api/v1/notas/paciente/pac-1", () =>
         HttpResponse.json([
           {
