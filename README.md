@@ -20,12 +20,13 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
   - Auditoría integral (RF-19) y matriz estricta de permisos en el servidor en cada endpoint (RNF-03).
 - **Frontend**:
   - Portal de Pacientes: mis turnos, reserva paso a paso con slots disponibles, y cancelación habitual o rápida con modal contextual.
-  - Portal de Recepción: sala de espera en vivo ordenada por prioridad (`Puntual`, `En tolerancia`, `Tardío`) y estados, búsqueda y alta rápida de pacientes por DNI, resolución de cancelaciones rápidas, ausencias y gestión de Usuario Rojo.
-  - Portal Médico: agenda diaria de consultas asignadas, registro de atención en consultorio y notas clínicas de seguimiento.
+  - Portal de Recepción: sala de espera en vivo ordenada por prioridad (`Puntual`, `En tolerancia`, `Tardío`) y estados, búsqueda en vivo por DNI, nombre o apellido con autocompletado, alta rápida de pacientes, resolución de cancelaciones rápidas, ausencias y gestión de Usuario Rojo.
+  - Portal Médico: agenda diaria de consultas asignadas, registro de atención en consultorio, notas clínicas de seguimiento y consulta de sus horarios habituales en solo lectura (la configuración es del administrador, RF-17).
+  - Portal de Administración: gestión de los horarios de atención de todos los profesionales (días, franjas y duración de turno) desde `/admin`.
   - Navegación responsive por roles, guard de rutas, manejo de errores RFC 7807 y suite de pruebas con MSW.
 - **Pruebas y CI**:
-  - 215 tests backend en `pytest` (100% passing).
-  - 45 tests frontend en `vitest` (100% passing).
+  - 226 tests backend en `pytest` (100% passing).
+  - 55 tests frontend en `vitest` (100% passing).
   - GitHub Actions CI verde en todos los builds, verificaciones y tests.
 
 ## Autenticación
@@ -64,8 +65,9 @@ para que el SPA pueda leerla desde cualquier pantalla.
 | `/` | sesión | Inicio con datos de la cuenta, acceso rápido por rol y logout |
 | `/turnos` | paciente | Mis turnos asignados (próximos y pasados) con acción de cancelación |
 | `/turnos/reservar` | paciente | Reserva de turnos por especialidad, profesional, fecha y horario disponible |
-| `/recepcion` | recepción, admin | Sala de espera en vivo ordenada por prioridad, búsqueda y alta de pacientes, cancelaciones rápidas, ausencias y Usuario Rojo |
-| `/medico` | médico, admin | Agenda de turnos asignados del día, registro de atención y notas clínicas |
+| `/recepcion` | recepción, admin | Sala de espera en vivo ordenada por prioridad, búsqueda en vivo por DNI/nombre con autocompletado, alta de pacientes, cancelaciones rápidas, ausencias y Usuario Rojo |
+| `/medico` | médico, admin | Agenda de turnos asignados del día, registro de atención, notas clínicas y consulta de horarios en solo lectura |
+| `/admin` | admin | Gestión de los horarios de atención de todos los profesionales (días, franjas y duración) |
 | `/primer-ingreso` | sesión con cambio pendiente | CU-13, encierra al usuario hasta cambiarla |
 | `/cambiar-password` | sesión | Cambio voluntario (revoca las sesiones abiertas) |
 
