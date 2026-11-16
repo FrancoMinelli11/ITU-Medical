@@ -373,6 +373,12 @@ describe("RecepcionPage", () => {
       await screen.findByRole("button", { name: /federico ríos/i }),
     ).toBeInTheDocument();
     expect(consultas).toContain("Fede");
+
+    // El dropdown debe poder salir del panel sin quedar recortado.
+    const panelSugerencias = screen
+      .getByRole("button", { name: /federico ríos/i })
+      .closest("section");
+    expect(panelSugerencias).toHaveClass("panel-dropdown");
   });
 
   it("muestra los turnos reservados de hoy y permite registrar la llegada", async () => {

@@ -544,7 +544,7 @@ export function RecepcionPage() {
       {pestaña === "espera" && (
         <div className="space-y-6">
           {/* Registro rápido de llegada con Autocomplete */}
-          <section className="panel">
+          <section className="panel panel-dropdown">
             <div className="panel-head">
               <div>
                 <h2>Registrar Llegada de Paciente</h2>
@@ -878,7 +878,7 @@ export function RecepcionPage() {
 
       {/* PESTAÑA: PACIENTES & DNI CON TYPEAHEAD */}
       {pestaña === "pacientes" && (
-        <section className="panel">
+        <section className="panel panel-dropdown">
           <div className="panel-head">
             <div>
               <h2>Búsqueda y Ficha de Pacientes</h2>
