@@ -26,7 +26,7 @@ async def test_flags_de_cookies(client, sesion, fabrica) -> None:
     usuario = await fabrica.crear(password=PASSWORD)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
     )
     assert respuesta.status_code == 200
 

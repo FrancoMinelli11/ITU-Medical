@@ -32,8 +32,30 @@ function obligatorio(mensaje: string) {
   return z.string().min(1, mensaje);
 }
 
+const identificadorSchema = z
+  .string()
+  .trim()
+  .min(1, "Ingresá tu DNI o correo electrónico.")
+  .superRefine((valor, ctx) => {
+    if (valor.includes("@")) {
+      if (!emailSchema.safeParse(valor).success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Ingresá un correo electrónico válido.",
+        });
+      }
+      return;
+    }
+    if (!/^\d{7,8}$/.test(valor)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Ingresá un DNI de 7 u 8 dígitos.",
+      });
+    }
+  });
+
 export const loginSchema = z.object({
-  dni: dniSchema,
+  identificador: identificadorSchema,
   password: obligatorio("Ingresá tu contraseña."),
 });
 export type LoginForm = z.infer<typeof loginSchema>;

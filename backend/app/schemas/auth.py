@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -21,6 +22,9 @@ from app.db.models.enums import RolUsuario
 settings = get_settings()
 
 DNI_PATTERN = r"^\d{7,8}$"
+# Para login alcanza con una forma de correo; no se exige un dominio público
+# porque el seed y los entornos internos usan dominios como `turnos.local`.
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 EmailNormalizado = Annotated[
     EmailStr, AfterValidator(lambda valor: valor.strip().lower())
@@ -51,14 +55,29 @@ PasswordFuerte = Annotated[str, AfterValidator(validar_password_fuerte)]
 
 
 class LoginRequest(BaseModel):
-    """El DNI va como texto siempre (RN-30): nunca `int`, perdería ceros."""
+    """Identificador único: DNI (texto) o correo electrónico.
+
+    El DNI viaja como texto (RN-30) para no perder ceros. El correo se normaliza
+    a minúsculas y se valida con un formato básico que admite dominios internos.
+    """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    dni: str = Field(min_length=7, max_length=8, pattern=DNI_PATTERN)
+    identificador: str = Field(min_length=1, max_length=255)
     # En login no se valida la política de contraseñas: las cuentas creadas por
     # recepción usan el DNI como contraseña temporal (decisión Q1 = A).
     password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("identificador")
+    @classmethod
+    def _normalizar_identificador(cls, valor: str) -> str:
+        if "@" in valor:
+            if not re.fullmatch(EMAIL_PATTERN, valor):
+                raise ValueError("Ingresá un correo electrónico válido.")
+            return valor.lower()
+        if not re.fullmatch(DNI_PATTERN, valor):
+            raise ValueError("Ingresá un DNI de 7 u 8 dígitos.")
+        return valor
 
 
 class RegistroRequest(BaseModel):

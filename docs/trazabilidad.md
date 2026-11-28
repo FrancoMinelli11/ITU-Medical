@@ -11,12 +11,12 @@ por los reales y se agrega el test que cubre cada requisito.
 |---|---|---|
 | RF-03 (login y control de roles) | `app/services/auth_service.py`, `app/api/v1/endpoints/auth.py`, `app/api/deps.py` | `test_auth_login.py`, `test_auth_cookies.py` |
 | RF-19 (operaciones de identidad) | `app/services/auditoria_service.py` | `test_auditoria.py` |
-| RF-27 (login: 5/DNI y 20/IP) | `app/core/rate_limit.py`, `app/core/config.py` | `test_rate_limits.py` |
+| RF-27 (login: 5/cuenta y 20/IP) | `app/core/rate_limit.py`, `app/core/config.py` | `test_rate_limits.py` |
 | RN-01, RN-30 (DNI de 7-8 dígitos) | `app/schemas/auth.py` (`LoginRequest`) + `CHECK dni_formato` (migración `0001`) | `test_auth_login.py`, `integration/test_migration.py` |
 | RN-29 (cambio obligatorio) | `app/api/deps.py::require_password_actualizada` | `test_auth_primer_ingreso.py` |
 | RN-37 (límites de login) | `core/rate_limit.py`, `core/config.py` | `test_rate_limits.py` |
 | RNF-01, RNF-03 (CSRF, permisos) | `app/core/csrf.py`, `app/api/deps.py::require_roles` | `test_auth_csrf.py`, `test_auth_cookies.py` |
-| P-05, P-06, P-07 | — | `test_auth_login.py` |
+| P-05, P-06, P-07 | — | `test_auth_login.py` (P-05 cubre DNI y correo) |
 | P-30 (operaciones de identidad) | — | `test_auditoria.py` |
 | P-33 (login con contraseña temporal) | — | `test_auth_primer_ingreso.py` |
 | P-36 (límite de intentos) | — | `test_rate_limits.py` |
@@ -187,7 +187,7 @@ Decisiones con impacto en trazabilidad:
 | Decisión | Efecto | Dónde queda cubierto |
 |---|---|---|
 | **Q1 = A**: contraseña temporal = DNI literal | Excepción **documentada** a RN-28 para las cuentas creadas por recepción, porque RF-02, CU-13 y P-04 exigen que la primera credencial sea el DNI. RN-29 sigue vigente vía `debe_cambiar_password`. | `test_auth_primer_ingreso.py::test_login_con_password_temporal` |
-| **C1**: 401 uniforme en el login | Un DNI inexistente, una contraseña incorrecta y una cuenta deshabilitada devuelven lo mismo; la causa real solo queda en `AUDITORIA`. | `test_auth_login.py`, `test_auditoria.py` |
+| **C1**: 401 uniforme en el login | Un identificador inexistente, una contraseña incorrecta y una cuenta deshabilitada devuelven lo mismo; la causa real solo queda en `AUDITORIA`. | `test_auth_login.py`, `test_auditoria.py` |
 | **C2**: el restablecimiento revoca todas las sesiones | `refresh_service.revocar_sesiones_usuario` se llama en el restablecimiento y en cualquier cambio de contraseña; el refresh posterior devuelve `401 SESION_INVALIDA`. | `test_auth_recuperacion.py`, `test_auth_cambiar_password.py` |
 | **C3**: `/auth/me` responde 200 con `debe_cambiar_password` | El SPA distingue "sesión inválida" de "falta cambiar la contraseña"; con el flag activo el resto de los endpoints devuelve `403 CAMBIO_PASSWORD_REQUERIDO` (validado también e2e sobre `/pacientes`). | `test_auth_primer_ingreso.py`, `test_pacientes.py` |
 | Sin `slowapi` | `key_func` síncrona no puede leer el body y RN-37 cuenta intentos fallidos: se usan contadores propios en Redis. | `test_rate_limits.py` |

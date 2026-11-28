@@ -164,7 +164,9 @@ def base_migrada() -> Iterator[None]:
 async def estado_limpio(base_migrada: None) -> AsyncIterator[None]:
     async with SessionLocal() as session:
         # `CASCADE` limpia paciente, medico, turno, notificacion y auditoria.
-        await session.execute(text("TRUNCATE TABLE usuario, especialidad RESTART IDENTITY CASCADE"))
+        await session.execute(
+            text("TRUNCATE TABLE usuario, especialidad RESTART IDENTITY CASCADE")
+        )
         await session.commit()
 
     redis = Redis.from_url(REDIS_TEST, decode_responses=True)
@@ -263,9 +265,10 @@ class SesionAuth:
         self.cliente = cliente
         self.access = ""
 
-    async def login(self, dni: str, password: str) -> dict[str, Any]:
+    async def login(self, identificador: str, password: str) -> dict[str, Any]:
         respuesta = await self.cliente.post(
-            "/api/v1/auth/login", json={"dni": dni, "password": password}
+            "/api/v1/auth/login",
+            json={"identificador": identificador, "password": password},
         )
         assert respuesta.status_code == 200, respuesta.text
         datos: dict[str, Any] = respuesta.json()
@@ -304,13 +307,16 @@ class BuzonDeCorreo:
         self.envios: list[dict[str, str]] = []
 
     def registrar(self, *, destinatario: str, asunto: str, cuerpo: str) -> None:
-        self.envios.append({"destinatario": destinatario, "asunto": asunto, "cuerpo": cuerpo})
+        self.envios.append(
+            {"destinatario": destinatario, "asunto": asunto, "cuerpo": cuerpo}
+        )
 
     def de(self, email: str, asunto: str | None = None) -> list[dict[str, str]]:
         return [
             envio
             for envio in self.envios
-            if envio["destinatario"] == email and (asunto is None or envio["asunto"] == asunto)
+            if envio["destinatario"] == email
+            and (asunto is None or envio["asunto"] == asunto)
         ]
 
     def token(self, email: str, asunto: str) -> str:

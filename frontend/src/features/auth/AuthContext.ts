@@ -7,7 +7,7 @@ export type EstadoSesion = "cargando" | "anonimo" | "autenticado";
 export interface ContextoAuth {
   estado: EstadoSesion;
   usuario: Usuario | null;
-  login: (dni: string, password: string) => Promise<LoginResponse>;
+  login: (identificador: string, password: string) => Promise<LoginResponse>;
   logout: () => Promise<void>;
   refrescar: () => Promise<boolean>;
   cambiarPassword: (actual: string, nueva: string) => Promise<void>;

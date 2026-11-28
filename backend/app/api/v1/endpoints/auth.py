@@ -142,7 +142,7 @@ async def login(
     usuario = await auth_service.autenticar(
         session=session,
         redis=redis_rate,
-        dni=payload.dni,
+        identificador=payload.identificador,
         password=payload.password,
         request=request,
     )

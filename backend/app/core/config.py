@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     argon2_parallelism: int = 2
     password_min_length: int = 10
 
-    rate_limit_login_dni: str = "5/15minutes"
+    rate_limit_login_cuenta: str = "5/15minutes"
     rate_limit_login_ip: str = "20/15minutes"
     rate_limit_password_reset: str = "3/hour"
     rate_limit_booking: str = "10/hour"

@@ -111,7 +111,7 @@ del profesional y se gestionará fuera de esta plataforma.
 Podrá:
 
 - Registrarse desde la página web.
-- Iniciar sesión mediante DNI y contraseña.
+- Iniciar sesión mediante DNI o correo electrónico y contraseña.
 - **`[CAMBIO]`** Recuperar su contraseña por correo electrónico.
 - Consultar especialidades y profesionales.
 - Visualizar los horarios disponibles.
@@ -259,7 +259,8 @@ El número de celular será **opcional**.
 El **correo electrónico** deberá ser único a nivel global y se utilizará como medio de
 contacto y para notificaciones.
 
-El DNI deberá ser único y se utilizará como identificador para iniciar sesión.
+El DNI y el correo electrónico deberán ser únicos y podrán utilizarse como
+identificador para iniciar sesión.
 
 El sistema deberá verificar que el DNI y el correo electrónico no se encuentren
 registrados previamente.
@@ -293,7 +294,8 @@ alias (por ejemplo, `nombre+paciente1@dominio.com`) o crear una casilla adiciona
 
 ### RF-03. Inicio de sesión y control de roles
 
-El sistema deberá permitir el inicio de sesión mediante DNI y contraseña.
+El sistema deberá permitir el inicio de sesión mediante DNI o correo electrónico y
+contraseña.
 
 Las funcionalidades disponibles dependen del rol asignado a cada usuario: Paciente,
 Recepcionista, Médico o Administrador.
@@ -650,8 +652,8 @@ deberá:
 
 El sistema deberá aplicar los siguientes límites (ver RN-37):
 
-- Inicio de sesión: máximo 5 intentos fallidos por DNI en 15 minutos; al superarlos, la
-  cuenta quedará bloqueada por 15 minutos.
+- Inicio de sesión: máximo 5 intentos fallidos por cuenta (DNI o correo) en 15
+  minutos; al superarlos, la cuenta quedará bloqueada por 15 minutos.
 - Inicio de sesión: máximo 20 intentos fallidos por IP en 15 minutos.
 - Recuperación de contraseña: máximo 3 solicitudes por correo en 1 hora.
 - Reservas: máximo 10 reservas por paciente en 1 hora.
@@ -750,9 +752,9 @@ registrado como texto y no como número.
 **RN-02. `[CAMBIO]` Datos de contacto:** cada paciente deberá registrar un **correo
 electrónico obligatorio y único a nivel global**. El número de celular será opcional.
 
-**RN-03. Credenciales:** los pacientes iniciarán sesión mediante DNI y contraseña. En
-los registros excepcionales realizados por recepción, la contraseña inicial será el DNI
-del paciente y deberá cambiarse en el primer ingreso.
+**RN-03. Credenciales:** los usuarios iniciarán sesión mediante DNI o correo
+electrónico y contraseña. En los registros excepcionales realizados por recepción, la
+contraseña inicial será el DNI del paciente y deberá cambiarse en el primer ingreso.
 
 **RN-04. Identificación de usuarios:** cada usuario tendrá un identificador único y un
 rol asignado.
@@ -883,7 +885,7 @@ restricción vigente (`RESTRICCION_USUARIO.activa = TRUE` y `fecha_fin > ahora`)
 
 Se aplicarán los siguientes límites:
 
-- Login por DNI: 5 intentos fallidos en 15 minutos → bloqueo 15 minutos.
+- Login por cuenta (DNI o correo): 5 intentos fallidos en 15 minutos → bloqueo 15 minutos.
 - Login por IP: 20 intentos fallidos en 15 minutos → bloqueo 15 minutos.
 - Recuperación de contraseña: 3 solicitudes por correo en 1 hora.
 - Reservas: 10 por paciente en 1 hora.
@@ -1260,7 +1262,8 @@ Restricciones (idempotencia, RN-32):
    el correo.
 2. **Registro desde recepción:** recepción crea la cuenta con DNI, correo y contraseña
    inicial = DNI. Cambio obligatorio en el primer ingreso.
-3. **Identificación:** DNI + contraseña. DNI como texto, 7-8 dígitos, único.
+3. **Identificación:** DNI o correo electrónico + contraseña. Ambos son únicos; el DNI
+   se almacena como texto de 7-8 dígitos.
 4. **Creación de turnos:** pacientes desde la web (sin restricción de Usuario rojo) y
    recepción en nombre de los pacientes.
 5. **Cancelación habitual:** a ≥ 24 hs del turno.
@@ -1347,8 +1350,8 @@ registrado.
 **P-04. Registro desde recepción:** verificar que recepción pueda crear una cuenta, que
 la contraseña inicial sea el DNI y que el correo quede registrado como dato de contacto.
 
-**P-05. Inicio de sesión:** comprobar que los usuarios puedan ingresar con sus
-credenciales correctas.
+**P-05. Inicio de sesión:** comprobar que los usuarios puedan ingresar con su DNI o
+correo electrónico y contraseña.
 
 **P-06. Contraseña incorrecta:** comprobar que el sistema rechace una contraseña
 incorrecta.

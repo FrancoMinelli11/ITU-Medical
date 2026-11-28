@@ -25,8 +25,8 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
   - Portal de Administración: gestión de los horarios de atención de todos los profesionales (días, franjas y duración de turno) desde `/admin`.
   - Navegación responsive por roles, guard de rutas, manejo de errores RFC 7807 y suite de pruebas con MSW.
 - **Pruebas y CI**:
-  - 216 tests backend en `pytest` (100% passing).
-  - 54 tests frontend en `vitest` (100% passing).
+  - 221 tests backend en `pytest` (100% passing).
+  - 55 tests frontend en `vitest` (100% passing).
   - GitHub Actions CI verde en todos los builds, verificaciones y tests.
 
 ## Autenticación
@@ -34,7 +34,7 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
 | Paso | Llamada |
 |---|---|
 | Bootstrap CSRF | `GET /api/v1/auth/csrf` → cookie `csrf_token` (legible por el SPA) |
-| Login | `POST /api/v1/auth/login` `{dni, password}` → access token (15 min) en el body + cookie `refresh_token` httpOnly |
+| Login | `POST /api/v1/auth/login` `{identificador, password}` → access token (15 min) en el body + cookie `refresh_token` httpOnly; `identificador` acepta DNI o correo |
 | Renovar | `POST /api/v1/auth/refresh` con `X-CSRF-Token` → access nuevo, `refresh_token` y `csrf_token` rotados |
 | Perfil | `GET /api/v1/auth/me` con `Authorization: Bearer <access>` |
 | Logout | `POST /api/v1/auth/logout` con `X-CSRF-Token` → revoca la familia y borra cookies |
@@ -55,7 +55,7 @@ para que el SPA pueda leerla desde cualquier pantalla.
 
 | Ruta | Acceso | Contenido |
 |---|---|---|
-| `/login` | anónimos | DNI + contraseña; deriva a `/primer-ingreso` si corresponde |
+| `/login` | anónimos | DNI o correo + contraseña; deriva a `/primer-ingreso` si corresponde |
 | `/registro` | anónimos | Alta de paciente; puede reservar de inmediato |
 | `/recuperar-password` | público | Correo + DNI, respuesta genérica |
 | `/restablecer-password` | público | Token del correo + contraseña nueva |

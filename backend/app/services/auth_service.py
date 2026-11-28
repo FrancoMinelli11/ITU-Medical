@@ -17,7 +17,7 @@ from app.core.config import get_settings
 from app.core.exceptions import ApiError
 from app.core.http import ip_de_request
 from app.core.rate_limit import RateLimiter, verificar_limites
-from app.core.security import verify_password_or_dummy
+from app.core.security import sha256_hex, verify_password_or_dummy
 from app.core.timezone import now_utc
 from app.db.models.enums import RolUsuario
 from app.db.models.paciente import Paciente
@@ -32,7 +32,7 @@ CREDENCIALES_INVALIDAS = (
     401,
     "CREDENCIALES_INVALIDAS",
     "Credenciales inválidas",
-    "DNI o contraseña incorrectos.",
+    "DNI/correo o contraseña incorrectos.",
 )
 
 
@@ -44,28 +44,52 @@ async def autenticar(
     *,
     session: AsyncSession,
     redis: Redis,
-    dni: str,
+    identificador: str,
     password: str,
     request: Request,
 ) -> Usuario:
     ip = ip_de_request(request) or "desconocida"
-    limite_dni = RateLimiter(redis, prefijo="login:dni", limite=settings.rate_limit_login_dni)
-    limite_ip = RateLimiter(redis, prefijo="login:ip", limite=settings.rate_limit_login_ip)
+    es_email = "@" in identificador
+
+    consulta = select(Usuario).where(
+        Usuario.email == identificador if es_email else Usuario.dni == identificador
+    )
+    usuario = await session.scalar(consulta)
+
+    # El límite es por cuenta, no por identificador: así no se puede duplicar
+    # el cupo alternando DNI y correo. Para identificadores inexistentes se usa
+    # un hash estable.
+    clave_cuenta = (
+        str(usuario.id_usuario)
+        if usuario is not None
+        else f"ident:{sha256_hex(identificador)}"
+    )
+    limite_cuenta = RateLimiter(
+        redis, prefijo="login:cuenta", limite=settings.rate_limit_login_cuenta
+    )
+    limite_ip = RateLimiter(
+        redis, prefijo="login:ip", limite=settings.rate_limit_login_ip
+    )
 
     # P-36: el bloqueo se evalúa antes de tocar argon2id.
-    await verificar_limites((limite_dni, dni), (limite_ip, ip))
+    await verificar_limites((limite_cuenta, clave_cuenta), (limite_ip, ip))
 
-    usuario = await session.scalar(select(Usuario).where(Usuario.dni == dni))
-    correcta = verify_password_or_dummy(password, usuario.password_hash if usuario else None)
+    correcta = verify_password_or_dummy(
+        password, usuario.password_hash if usuario else None
+    )
 
     async def registrar_fallo(motivo: str) -> None:
-        await limite_dni.registrar(dni)
+        await limite_cuenta.registrar(clave_cuenta)
         await limite_ip.registrar(ip)
         await auditoria_service.registrar(
             session,
             accion=Accion.LOGIN_FALLIDO,
             id_usuario=usuario.id_usuario if usuario is not None else None,
-            datos_despues={"motivo": motivo, "dni": dni},
+            datos_despues={
+                "motivo": motivo,
+                "tipo_identificador": "EMAIL" if es_email else "DNI",
+                "identificador": identificador,
+            },
             request=request,
         )
 
@@ -79,11 +103,11 @@ async def autenticar(
 
     if not usuario.habilitado:
         # La contraseña era correcta, pero la cuenta está dada de baja: mismo
-        # 401 hacia afuera para no confirmar que el DNI existe.
+        # 401 hacia afuera para no confirmar que el identificador existe.
         await registrar_fallo("CUENTA_DESHABILITADA")
         raise _error_credenciales()
 
-    await limite_dni.reiniciar(dni)
+    await limite_cuenta.reiniciar(clave_cuenta)
     usuario.ultimo_login = now_utc()
     await session.commit()
     await auditoria_service.registrar(

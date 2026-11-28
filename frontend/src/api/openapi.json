@@ -3288,12 +3288,11 @@
       },
       "LoginRequest": {
         "properties": {
-          "dni": {
+          "identificador": {
             "type": "string",
-            "maxLength": 8,
-            "minLength": 7,
-            "pattern": "^\\d{7,8}$",
-            "title": "Dni"
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Identificador"
           },
           "password": {
             "type": "string",
@@ -3305,11 +3304,11 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "dni",
+          "identificador",
           "password"
         ],
         "title": "LoginRequest",
-        "description": "El DNI va como texto siempre (RN-30): nunca `int`, perdería ceros."
+        "description": "Identificador único: DNI (texto) o correo electrónico.\n\nEl DNI viaja como texto (RN-30) para no perder ceros. El correo se normaliza\na minúsculas y se valida con un formato básico que admite dominios internos."
       },
       "LoginResponse": {
         "properties": {

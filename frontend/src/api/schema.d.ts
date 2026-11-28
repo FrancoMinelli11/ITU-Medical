@@ -1011,11 +1011,14 @@ export interface components {
         };
         /**
          * LoginRequest
-         * @description El DNI va como texto siempre (RN-30): nunca `int`, perdería ceros.
+         * @description Identificador único: DNI (texto) o correo electrónico.
+         *
+         *     El DNI viaja como texto (RN-30) para no perder ceros. El correo se normaliza
+         *     a minúsculas y se valida con un formato básico que admite dominios internos.
          */
         LoginRequest: {
-            /** Dni */
-            dni: string;
+            /** Identificador */
+            identificador: string;
             /** Password */
             password: string;
         };

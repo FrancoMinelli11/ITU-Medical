@@ -64,7 +64,7 @@ async def test_registro_puede_iniciar_sesion(client) -> None:
 
     respuesta = await client.post(
         "/api/v1/auth/login",
-        json={"dni": REGISTRO["dni"], "password": PASSWORD},
+        json={"identificador": REGISTRO["dni"], "password": PASSWORD},
     )
 
     assert respuesta.status_code == 200

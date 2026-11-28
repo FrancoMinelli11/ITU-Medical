@@ -47,7 +47,7 @@ export interface MensajeResponse {
 }
 
 export interface LoginDatos {
-  dni: string;
+  identificador: string;
   password: string;
 }
 

@@ -112,12 +112,12 @@ async def test_restablecer_ok(client, fabrica, buzon) -> None:
     assert respuesta.json()["mensaje"].startswith("Contraseña actualizada")
 
     viejo = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
     )
     assert viejo.status_code == 401
 
     nuevo = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": NUEVA}
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": NUEVA}
     )
     assert nuevo.status_code == 200
     assert nuevo.json()["debe_cambiar_password"] is False
@@ -151,7 +151,7 @@ async def test_token_expirado(client, fabrica, buzon) -> None:
     assert respuesta.status_code == 400
     assert respuesta.json()["code"] == "TOKEN_EXPIRADO"
     sigue = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
     )
     assert sigue.status_code == 200
 

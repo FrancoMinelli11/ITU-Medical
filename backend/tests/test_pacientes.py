@@ -78,7 +78,7 @@ async def test_cuenta_de_recepcion_usa_el_dni_y_bloquea_el_resto(
 
     paciente = nuevo_client()
     ingreso = await paciente.post(
-        "/api/v1/auth/login", json={"dni": NUEVO["dni"], "password": NUEVO["dni"]}
+        "/api/v1/auth/login", json={"identificador": NUEVO["dni"], "password": NUEVO["dni"]}
     )
     assert ingreso.status_code == 200, ingreso.text
     datos = ingreso.json()
@@ -92,7 +92,7 @@ async def test_cuenta_de_recepcion_usa_el_dni_y_bloquea_el_resto(
     bloqueado = nuevo_client()
     temporal = await bloqueado.post(
         "/api/v1/auth/login",
-        json={"dni": staff_con_temporal.dni, "password": staff_con_temporal.dni},
+        json={"identificador": staff_con_temporal.dni, "password": staff_con_temporal.dni},
     )
     assert temporal.status_code == 200
     respuesta = await bloqueado.get(

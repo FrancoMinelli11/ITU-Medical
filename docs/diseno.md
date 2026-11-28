@@ -71,12 +71,17 @@ Cualquier otra transición devuelve `409` con código `TRANSICION_INVALIDA`.
 ### 5.1 Flujo
 
 1. `GET /auth/csrf` entrega la cookie `csrf_token` (bootstrap del SPA, 204).
-2. `POST /auth/login` valida DNI + contraseña y devuelve el access token en el body.
+2. `POST /auth/login` valida DNI o correo + contraseña y devuelve el access token
+   en el body.
 3. El refresh token va en cookie `httpOnly`, `SameSite=Lax`, `Secure` en producción.
 4. El SPA guarda el access token solo en memoria; al recargar llama a `/auth/refresh`.
 5. Las mutaciones envían `X-CSRF-Token` (double-submit contra la cookie).
 6. Logout, cambio de contraseña, restablecimiento y reutilización de refresh
    revocan la sesión.
+
+El login recibe un único `identificador`: si contiene `@` se normaliza como correo;
+si no, se valida como DNI de 7-8 dígitos. El límite de intentos es por cuenta, no
+por identificador, para que no se pueda duplicar el cupo alternando DNI y correo.
 
 ### 5.2 Cookies
 
@@ -123,20 +128,20 @@ si falta o no coincide: `403 CSRF_INVALIDO` con `Cache-Control: no-store`.
 ### 5.5 Rate limiting (RN-37)
 
 No se usa el decorador de `slowapi`: su `key_func` es síncrona, no puede leer el
-body (DNI y email viven ahí) y RN-37 cuenta **intentos fallidos**, no requests.
+body (el identificador y la contraseña viven ahí) y RN-37 cuenta **intentos fallidos**, no requests.
 Se usan contadores propios sobre `RATE_LIMIT_STORAGE_URL` (`INCR` + `EXPIRE` en
 un `EVAL`, ventana fija desde el primer intento):
 
 | Clave | Límite | Configurable con |
 |---|---|---|
-| DNI | 5 / 15 min | `RATE_LIMIT_LOGIN_DNI` |
+| Cuenta (DNI o correo) | 5 / 15 min | `RATE_LIMIT_LOGIN_CUENTA` |
 | IP | 20 / 15 min | `RATE_LIMIT_LOGIN_IP` |
 | Recuperación | 3 / hora | `RATE_LIMIT_PASSWORD_RESET` |
 | Reserva de turnos | 10 / hora | `RATE_LIMIT_BOOKING` |
 
 El bloqueo se evalúa **antes** de verificar la contraseña: el intento siguiente
 devuelve `429 RATE_LIMIT_EXCEDIDO` con `Retry-After` y no gasta argon2id. Un
-login exitoso borra el contador del DNI.
+login exitoso borra el contador de la cuenta.
 
 ### 5.6 Primer ingreso (RN-29)
 
@@ -157,14 +162,14 @@ El flag se lee de la fila `USUARIO` en cada request, nunca del JWT.
 - Falta de credenciales o token inválido → `401` con `WWW-Authenticate`.
 - Rol insuficiente → `403 SIN_PERMISO`.
 - Cuenta deshabilitada: `401 CREDENCIALES_INVALIDAS` en el login (no confirma
-  que el DNI exista) y `403 CUENTA_DESHABILITADA` en una sesión ya abierta.
+  que la cuenta exista) y `403 CUENTA_DESHABILITADA` en una sesión ya abierta.
 
 ### 5.8 Contraseñas
 
 `argon2id` con parámetros configurables (`ARGON2_TIME_COST`,
 `ARGON2_MEMORY_COST`, `ARGON2_PARALLELISM`). El login ejecuta argon2id
 **exactamente una vez en todos los caminos**, comparando contra un hash dummy
-cuando el DNI no existe: el tiempo de respuesta no enumera cuentas. La causa
+cuando el identificador no existe: el tiempo de respuesta no enumera cuentas. La causa
 real del rechazo (`USUARIO_INEXISTENTE`, `PASSWORD_INCORRECTA`,
 `CUENTA_DESHABILITADA`) queda solo en `AUDITORIA`.
 
@@ -270,7 +275,7 @@ Resto del contrato (FASE 3):
 |---|---|---|
 | `GET /health`, `GET /ready` | Público | Salud y readiness. |
 | `GET /auth/csrf` | Público | Bootstrap CSRF. |
-| `POST /auth/login` | Público | Login por DNI. |
+| `POST /auth/login` | Público | Login por DNI o correo. |
 | `POST /auth/refresh`, `/auth/logout` | Sesión | Rotación/cierre. |
 | `GET /auth/me` | Autenticado | Perfil. |
 | `GET /pacientes/{id}/turnos` | Recepción/Admin/Paciente | Historial. |
