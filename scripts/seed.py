@@ -4,7 +4,7 @@ Uso:
     python scripts/seed.py
 
 Cubre el escenario S-14: 1 administrador, 2 recepcionistas, 3 médicos en 3
-especialidades distintas y 2 pacientes con email verificado. Correrlo dos veces
+especialidades distintas y 2 pacientes con correo registrado. Correrlo dos veces
 no duplica filas.
 
 Incluye una normalización de los datos del seed anterior (un correo por rol y
@@ -384,7 +384,7 @@ async def main() -> None:
             print(f"  - {cambio}")
         print()
 
-    print("Seed completado (S-14). Todos los correos quedan verificados.")
+    print("Seed completado (S-14). Todos los correos quedan registrados.")
     print("Horarios: lunes-viernes 09:00-13:00 cada 30 min para los 3 médicos.")
     print("Credenciales de desarrollo:")
     for credencial in credenciales:
