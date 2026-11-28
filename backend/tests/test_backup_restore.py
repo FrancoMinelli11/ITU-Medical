@@ -71,7 +71,6 @@ async def test_consistencia_datos_para_backup_y_restore(fabrica: Any) -> None:
         pac_usr = await fabrica.crear(
             rol=RolUsuario.PACIENTE,
             password=PASSWORD,
-            email_verificado=True,
         )
         pac = await db.scalar(select(Paciente).where(Paciente.id_usuario == pac_usr.id_usuario))
         assert pac is not None

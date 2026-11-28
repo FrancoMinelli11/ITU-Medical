@@ -114,7 +114,6 @@ async def perfil(session: AsyncSession, usuario: Usuario) -> UsuarioOut:
         nombre=usuario.nombre,
         apellido=usuario.apellido,
         rol=usuario.rol,
-        email_verificado=usuario.email_verificado,
         debe_cambiar_password=usuario.debe_cambiar_password,
         ultimo_login=usuario.ultimo_login,
         telefono=telefono,

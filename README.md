@@ -9,7 +9,7 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
 - **Proyecto 100% Completado**: todas las fases y requerimientos implementados y verificados.
 - **Backend**:
   - H1: Andamiaje, base de datos y esquema con PostgreSQL 16 y `btree_gist`.
-  - H2.1 - H2.4: Autenticación completa (JWT en memoria + refresh rotativo httpOnly, CSRF double-submit, rate limiting, verificación de correo asíncrona, recuperación y cambio obligatorio en primer ingreso).
+  - H2.1 - H2.4: Autenticación completa (JWT en memoria + refresh rotativo httpOnly, CSRF double-submit, rate limiting, recuperación y cambio obligatorio en primer ingreso).
   - H3: Catálogo de especialidades, profesionales médicos, horarios habituales, bloqueos de agenda y cálculo de disponibilidad horaria (RF-04, RF-17, RF-18, RF-26).
   - H4: Reservas web y por recepción, prevención de solapamientos con exclusion constraints parciales atómicas, validación de reglas de agenda (RF-05, RF-06, RF-07, RF-25).
   - H5: Cancelación habitual (>= 24 hs) con liberación inmediata, solicitud rápida (< 24 hs) con motivo y resolución por recepción, cancelación administrativa (RF-08, RF-09, RF-10, RF-24).
@@ -25,8 +25,8 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
   - Portal de Administración: gestión de los horarios de atención de todos los profesionales (días, franjas y duración de turno) desde `/admin`.
   - Navegación responsive por roles, guard de rutas, manejo de errores RFC 7807 y suite de pruebas con MSW.
 - **Pruebas y CI**:
-  - 226 tests backend en `pytest` (100% passing).
-  - 55 tests frontend en `vitest` (100% passing).
+  - 216 tests backend en `pytest` (100% passing).
+  - 54 tests frontend en `vitest` (100% passing).
   - GitHub Actions CI verde en todos los builds, verificaciones y tests.
 
 ## Autenticación
@@ -38,8 +38,7 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
 | Renovar | `POST /api/v1/auth/refresh` con `X-CSRF-Token` → access nuevo, `refresh_token` y `csrf_token` rotados |
 | Perfil | `GET /api/v1/auth/me` con `Authorization: Bearer <access>` |
 | Logout | `POST /api/v1/auth/logout` con `X-CSRF-Token` → revoca la familia y borra cookies |
-| Registro web | `POST /api/v1/auth/registro` `{dni, email, password, nombre, apellido, ...}` → `201`; envía el correo de verificación (Mailpit en desarrollo) |
-| Verificar correo | `POST /api/v1/auth/verificar-email` `{token}` → `200`; reenvío con `POST /api/v1/auth/reenviar-verificacion` `{email}` (respuesta genérica, 3/hora) |
+| Registro web | `POST /api/v1/auth/registro` `{dni, email, password, nombre, apellido, ...}` → `201`; no envía correo de verificación y permite reservar de inmediato |
 | Pacientes | `GET/POST /api/v1/pacientes` y `GET/PATCH /api/v1/pacientes/{id}` con rol recepción/administrador |
 | Recuperar contraseña | `POST /api/v1/auth/recuperar-password` `{email, dni}` → `200` genérico; el enlace llega a Mailpit (3 solicitudes/hora) |
 | Restablecer | `POST /api/v1/auth/restablecer-password` `{token, password}` → `200`; revoca todas las sesiones |
@@ -49,8 +48,7 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
 El access token va **solo en memoria** del SPA (nunca `localStorage`). Toda mutación
 necesita `X-CSRF-Token` igual a la cookie; las rutas de entrada
 (`/auth/login`, `/auth/registro`, `/auth/recuperar-password`,
-`/auth/restablecer-password`, `/auth/verificar-email`,
-`/auth/reenviar-verificacion`) están exentas. La cookie `csrf_token` usa `Path=/`
+`/auth/restablecer-password`) están exentas. La cookie `csrf_token` usa `Path=/`
 para que el SPA pueda leerla desde cualquier pantalla.
 
 ### Pantallas del SPA
@@ -58,10 +56,9 @@ para que el SPA pueda leerla desde cualquier pantalla.
 | Ruta | Acceso | Contenido |
 |---|---|---|
 | `/login` | anónimos | DNI + contraseña; deriva a `/primer-ingreso` si corresponde |
-| `/registro` | anónimos | Alta de paciente con verificación de correo |
+| `/registro` | anónimos | Alta de paciente; puede reservar de inmediato |
 | `/recuperar-password` | público | Correo + DNI, respuesta genérica |
 | `/restablecer-password` | público | Token del correo + contraseña nueva |
-| `/verificar-email` | público | Verificación automática y reenvío del enlace |
 | `/` | sesión | Inicio con datos de la cuenta, acceso rápido por rol y logout |
 | `/turnos` | paciente | Mis turnos asignados (próximos y pasados) con acción de cancelación |
 | `/turnos/reservar` | paciente | Reserva de turnos por especialidad, profesional, fecha y horario disponible |
@@ -112,7 +109,7 @@ bind mount del código no lo tapa. Al cambiar dependencias:
 docker compose build api worker scheduler
 ```
 
-Credenciales del seed de desarrollo (escenario S-14, todos con email verificado):
+Credenciales del seed de desarrollo (escenario S-14):
 
 | Rol | Email | Contraseña |
 |---|---|---|

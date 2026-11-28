@@ -6,7 +6,14 @@ from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+)
 
 from app.core.config import get_settings
 from app.db.models.enums import RolUsuario
@@ -15,7 +22,9 @@ settings = get_settings()
 
 DNI_PATTERN = r"^\d{7,8}$"
 
-EmailNormalizado = Annotated[EmailStr, AfterValidator(lambda valor: valor.strip().lower())]
+EmailNormalizado = Annotated[
+    EmailStr, AfterValidator(lambda valor: valor.strip().lower())
+]
 
 
 def validar_password_fuerte(valor: str) -> str:
@@ -73,18 +82,6 @@ class RegistroRequest(BaseModel):
         return valor
 
 
-class VerificarEmailRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    token: str = Field(min_length=16, max_length=200)
-
-
-class ReenviarVerificacionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    email: EmailNormalizado
-
-
 class RecuperarPasswordRequest(BaseModel):
     """RF-21: el par correo + DNI se pide junto (respuesta genérica siempre)."""
 
@@ -116,11 +113,6 @@ class PrimerIngresoRequest(BaseModel):
     password_nueva: PasswordFuerte
 
 
-class VerificacionResponse(BaseModel):
-    email_verificado: bool
-    mensaje: str
-
-
 class MensajeResponse(BaseModel):
     mensaje: str
 
@@ -136,7 +128,6 @@ class UsuarioOut(BaseModel):
     nombre: str
     apellido: str
     rol: RolUsuario
-    email_verificado: bool
     debe_cambiar_password: bool
     ultimo_login: datetime | None = None
     telefono: str | None = None

@@ -67,7 +67,6 @@ class Settings(BaseSettings):
     rate_limit_login_dni: str = "5/15minutes"
     rate_limit_login_ip: str = "20/15minutes"
     rate_limit_password_reset: str = "3/hour"
-    rate_limit_verification_resend: str = "3/hour"
     rate_limit_booking: str = "10/hour"
 
     smtp_host: str = "localhost"
@@ -79,7 +78,6 @@ class Settings(BaseSettings):
     smtp_from_name: str = "Sistema de Turnos"
     smtp_timeout_seconds: float = 2.0
     mailpit_url: str = "http://localhost:8025"
-    email_verification_token_expire_hours: int = 24
     password_reset_token_expire_hours: int = 1
     notification_max_retries: int = 3
     reminder_lead_hours: int = 24

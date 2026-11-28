@@ -19,7 +19,6 @@ class PacienteOut(BaseModel):
     apellido: str
     telefono: str | None = None
     fecha_nacimiento: date | None = None
-    email_verificado: bool
     habilitado: bool
     debe_cambiar_password: bool
     fecha_creacion: datetime
@@ -29,7 +28,7 @@ class PacienteCreate(BaseModel):
     """Alta desde recepción (RF-02).
 
     No lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el
-    primer ingreso (RN-29). El correo se considera verificado al crearse.
+    primer ingreso (RN-29).
     """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)

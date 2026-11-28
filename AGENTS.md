@@ -6,13 +6,13 @@ Instrucciones para agentes de código que trabajen en este repositorio.
 
 `docs/requisitos.md` es la fuente de verdad del dominio:
 
-- Requerimientos funcionales **RF-01 … RF-27**
+- Requerimientos funcionales **RF-01 … RF-19 y RF-21 … RF-27** (RF-20 eliminado)
 - Requerimientos no funcionales **RNF-01 … RNF-11**
-- Reglas de negocio **RN-01 … RN-38**
-- Casos de uso **CU-01 … CU-15**
+- Reglas de negocio **RN-01 … RN-26 y RN-28 … RN-38** (RN-27 eliminada)
+- Casos de uso **CU-01 … CU-10 y CU-12 … CU-15** (CU-11 eliminado)
 - Estados y transiciones de turno
 - DER completo (sección 13) y relaciones (sección 14)
-- Plan de pruebas **P-01 … P-45**
+- Plan de pruebas **P-01 … P-40 y P-42 … P-45** (P-41 eliminada)
 - Metodología de 5 fases (sección 16)
 
 **Leelo completo antes de escribir una línea de código.**
@@ -64,7 +64,7 @@ El agente debe verificarlas en cada entrega:
 - **Transiciones**: validar contra la tabla de `docs/requisitos.md` §10.
 - **Auditoría**: toda operación crítica (reserva, cancelación, aprobación/
   rechazo, cambio de agenda, restricción, ausencia, nota, cambio de
-  contraseña, verificación) escribe en `AUDITORIA`.
+  contraseña, recuperación) escribe en `AUDITORIA`.
 - **Usuario rojo**: evaluado por `fecha_fin` en cada request. Sin cron.
 - **Zona horaria**: DB en UTC (`timestamptz`). Reglas (24 hs, tolerancia
   10 min, recordatorio 24 hs, día de semana) en
@@ -75,9 +75,11 @@ El agente debe verificarlas en cada entrega:
   transacción principal.
 - **Rate limits** de RN-37 aplicados en server (slowapi).
 - **Recuperación de contraseña**: form pide email + DNI juntos. Respuesta
-  genérica siempre. Tokens hasheados, un solo uso, 1 h de expiración.
-- **Verificación de email**: tokens hasheados, un solo uso, 24 h.
-  Cuentas creadas por recepción se marcan verificadas al crearse.
+  genérica siempre. Token hasheado en `USUARIO` (`reset_token_hash`), un solo
+  uso, 1 h de expiración.
+- **Reserva web**: no exige verificar el correo. El correo es obligatorio y
+  único para notificaciones y recuperación de contraseña; el teléfono es
+  opcional.
 
 ## 4. Reglas de trabajo
 

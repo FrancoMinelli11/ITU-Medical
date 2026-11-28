@@ -6,16 +6,16 @@ import socket
 from uuid import UUID
 
 import pytest
-from arq import Retry
-from sqlalchemy import select
-
 from app.core.config import get_settings
 from app.db.models.enums import EstadoNotificacion, TipoNotificacion
 from app.db.models.notificacion import Notificacion
+from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
 from app.services import email_service, notificacion_service
 from app.workers import notificaciones
 from app.workers.notificaciones import enviar_email
+from arq import Retry
+from sqlalchemy import select
 
 settings = get_settings()
 PASSWORD = "Password123!"
@@ -32,7 +32,7 @@ def _exigir_smtp() -> None:
 async def _crear_notificacion(usuario) -> UUID:
     async with SessionLocal() as session:
         notificacion = notificacion_service.crear(
-            session, usuario=usuario, tipo=TipoNotificacion.VERIFICACION_EMAIL
+            session, usuario=usuario, tipo=TipoNotificacion.RECUPERACION_PASSWORD
         )
         await session.commit()
         return notificacion.id_notificacion
@@ -124,9 +124,10 @@ async def test_notificacion_inexistente_no_explota(client) -> None:
 
 
 async def test_el_fallo_de_encolado_no_aborta_la_operacion(
-    client, monkeypatch: pytest.MonkeyPatch
+    client, fabrica, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RNF-11: si Redis está caído, el alta igual se confirma."""
+    """RNF-11: si Redis está caído, la recuperación igual se confirma."""
+    usuario = await fabrica.crear(email="sin.cola@example.com", password=PASSWORD)
 
     async def _sin_redis(*args: object, **kwargs: object) -> None:
         raise ConnectionError("redis caído")
@@ -134,26 +135,23 @@ async def test_el_fallo_de_encolado_no_aborta_la_operacion(
     monkeypatch.setattr(notificacion_service, "create_pool", _sin_redis)
 
     respuesta = await client.post(
-        "/api/v1/auth/registro",
-        json={
-            "dni": "30999888",
-            "email": "sin.cola@example.com",
-            "password": PASSWORD,
-            "nombre": "Sin",
-            "apellido": "Cola",
-        },
+        "/api/v1/auth/recuperar-password",
+        json={"email": usuario.email, "dni": usuario.dni},
     )
 
-    assert respuesta.status_code == 201, respuesta.text
+    assert respuesta.status_code == 200, respuesta.text
 
     async with SessionLocal() as session:
         notificacion = await session.scalar(
             select(Notificacion).where(
-                Notificacion.id_usuario_destinatario == UUID(respuesta.json()["id_usuario"])
+                Notificacion.id_usuario_destinatario == usuario.id_usuario
             )
         )
         assert notificacion is not None
         assert notificacion.estado == EstadoNotificacion.PENDIENTE
+        recargado = await session.get(Usuario, usuario.id_usuario)
+        assert recargado is not None
+        assert recargado.reset_token_hash is not None
 
 
 def test_el_worker_declara_el_maximo_de_intentos() -> None:

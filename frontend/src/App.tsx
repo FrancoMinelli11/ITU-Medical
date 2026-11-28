@@ -9,7 +9,6 @@ import { PrimerIngresoPage } from "@/features/auth/PrimerIngresoPage";
 import { RecuperarPasswordPage } from "@/features/auth/RecuperarPasswordPage";
 import { RegistroPage } from "@/features/auth/RegistroPage";
 import { RestablecerPasswordPage } from "@/features/auth/RestablecerPasswordPage";
-import { VerificarEmailPage } from "@/features/auth/VerificarEmailPage";
 import { InicioPage } from "@/features/inicio/InicioPage";
 import { MedicoPage } from "@/features/medico/MedicoPage";
 import { RecepcionPage } from "@/features/recepcion/RecepcionPage";
@@ -42,11 +41,9 @@ export default function App() {
           <Route path="/registro" element={<RegistroPage />} />
         </Route>
 
-        {/* Abiertas con o sin sesión: se llega desde el enlace del correo y un
-            usuario ya autenticado también puede pedir el reenvío. */}
+        {/* Abiertas con o sin sesión: se llega desde el enlace del correo. */}
         <Route path="/recuperar-password" element={<RecuperarPasswordPage />} />
         <Route path="/restablecer-password" element={<RestablecerPasswordPage />} />
-        <Route path="/verificar-email" element={<VerificarEmailPage />} />
 
         <Route element={<RutaProtegida />}>
           <Route path="/cambiar-password" element={<CambiarPasswordPage />} />

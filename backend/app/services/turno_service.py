@@ -195,16 +195,7 @@ async def reservar_web(
     request: Request | None = None,
 ) -> TurnoResponse:
     """Reserva de turno realizada por un paciente desde la web (RF-05, RF-06, RF-25, CU-03)."""
-    # 1. Validar email verificado (P-32, RF-05)
-    if not usuario_paciente.email_verificado:
-        raise ApiError(
-            403,
-            "EMAIL_NO_VERIFICADO",
-            "Correo no verificado",
-            "Tenés que verificar tu correo electrónico para poder reservar turnos.",
-        )
-
-    # 2. Validar que no sea Usuario rojo (RN-21, P-25)
+    # 1. Validar que no sea Usuario rojo (RN-21, P-25)
     if await es_usuario_rojo(session, usuario_paciente.id_usuario):
         raise ApiError(
             403,
@@ -214,18 +205,18 @@ async def reservar_web(
             "Por favor solicitá tu turno en recepción.",
         )
 
-    # 3. Rate limiting: 10 reservas por hora por paciente (RN-37)
+    # 2. Rate limiting: 10 reservas por hora por paciente (RN-37)
     limiter = RateLimiter(redis, prefijo="booking:paciente", limite=settings.rate_limit_booking)
     await verificar_limites((limiter, str(usuario_paciente.id_usuario)))
 
-    # 4. Obtener paciente
+    # 3. Obtener paciente
     paciente = await session.scalar(
         select(Paciente).where(Paciente.id_usuario == usuario_paciente.id_usuario)
     )
     if paciente is None:
         raise ApiError(*PACIENTE_NO_ENCONTRADO)
 
-    # 5. Validar fecha en futuro y horizonte de reserva
+    # 4. Validar fecha en futuro y horizonte de reserva
     fecha_utc = to_utc(datos.fecha_hora)
     ahora = now_utc()
     if fecha_utc < ahora:
@@ -253,10 +244,10 @@ async def reservar_web(
     duracion = _validar_horario_agenda(horarios, fecha_utc)
     fin_utc = fecha_utc + timedelta(minutes=duracion)
 
-    # 7. Validar bloqueos de agenda
+    # 6. Validar bloqueos de agenda
     await _validar_bloqueos(session, datos.id_medico, fecha_utc, fin_utc)
 
-    # 8. Insertar Turno con manejo de concurrencia y exclusion constraints
+    # 7. Insertar Turno con manejo de concurrencia y exclusion constraints
     turno = Turno(
         id_paciente=paciente.id_paciente,
         id_medico=medico.id_medico,

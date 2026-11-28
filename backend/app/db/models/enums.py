@@ -34,6 +34,8 @@ class EstadoSolicitudCancelacion(StrEnum):
 
 
 class TipoNotificacion(StrEnum):
+    # Legado: la verificación de correo ya no se emite, pero el valor se conserva
+    # para poder leer notificaciones históricas.
     VERIFICACION_EMAIL = "VERIFICACION_EMAIL"
     RECUPERACION_PASSWORD = "RECUPERACION_PASSWORD"
     CONFIRMACION_TURNO = "CONFIRMACION_TURNO"

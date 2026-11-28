@@ -19,7 +19,6 @@ async def _crear_usuario_rol(fabrica: Any, sesion: Any, rol: RolUsuario) -> Any:
     usr = await fabrica.crear(
         rol=rol,
         password=PASSWORD,
-        email_verificado=True,
     )
     await sesion.login(usr.dni, PASSWORD)
     return usr

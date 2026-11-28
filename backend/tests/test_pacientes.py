@@ -43,8 +43,7 @@ async def test_alta_desde_recepcion(client, sesion, fabrica) -> None:
     datos = respuesta.json()
     assert datos["dni"] == NUEVO["dni"]
     assert datos["email"] == NUEVO["email"]
-    # RF-02: el correo se considera verificado y la contraseña debe cambiarse.
-    assert datos["email_verificado"] is True
+    # RF-02: la contraseña temporal debe cambiarse en el primer ingreso.
     assert datos["debe_cambiar_password"] is True
     assert datos["habilitado"] is True
 
@@ -52,7 +51,7 @@ async def test_alta_desde_recepcion(client, sesion, fabrica) -> None:
         usuario = await session.scalar(select(Usuario).where(Usuario.dni == NUEVO["dni"]))
         assert usuario is not None
         assert usuario.rol == RolUsuario.PACIENTE
-        # RF-02: no se envía correo de verificación en el alta por recepción.
+        # RF-02: no se envía ningún correo en el alta por recepción.
         notificaciones = (
             await session.scalars(
                 select(Notificacion).where(
@@ -84,7 +83,6 @@ async def test_cuenta_de_recepcion_usa_el_dni_y_bloquea_el_resto(
     assert ingreso.status_code == 200, ingreso.text
     datos = ingreso.json()
     assert datos["debe_cambiar_password"] is True
-    assert datos["usuario"]["email_verificado"] is True
 
     # El 403 de C3 se verifica sobre una cuenta con rol habilitado para el
     # endpoint: un paciente recibiría SIN_PERMISO por rol antes que por el flag.

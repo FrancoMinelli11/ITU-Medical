@@ -66,49 +66,12 @@ export interface paths {
         put?: never;
         /**
          * Registro web de paciente
-         * @description RF-01: crea la cuenta sin verificar y encola el correo de verificación.
+         * @description RF-01: crea la cuenta y el perfil del paciente.
          *
-         *     El paciente puede iniciar sesión de inmediato, pero no reservar turnos hasta
-         *     confirmar el enlace (RN-27).
+         *     El correo es obligatorio y único, pero no se verifica: el paciente puede
+         *     iniciar sesión y reservar turnos de inmediato.
          */
         post: operations["registro_api_v1_auth_registro_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/verificar-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirmar el correo desde el enlace del correo */
-        post: operations["verificar_email_api_v1_auth_verificar_email_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/reenviar-verificacion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reenviar el correo de verificación
-         * @description Respuesta genérica siempre: no confirma si el correo existe o ya está verificado.
-         */
-        post: operations["reenviar_verificacion_api_v1_auth_reenviar_verificacion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1220,7 +1183,7 @@ export interface components {
          * @description Alta desde recepción (RF-02).
          *
          *     No lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el
-         *     primer ingreso (RN-29). El correo se considera verificado al crearse.
+         *     primer ingreso (RN-29).
          */
         PacienteCreate: {
             /** Dni */
@@ -1263,8 +1226,6 @@ export interface components {
             telefono?: string | null;
             /** Fecha Nacimiento */
             fecha_nacimiento?: string | null;
-            /** Email Verificado */
-            email_verificado: boolean;
             /** Habilitado */
             habilitado: boolean;
             /** Debe Cambiar Password */
@@ -1334,14 +1295,6 @@ export interface components {
             email: string;
             /** Dni */
             dni: string;
-        };
-        /** ReenviarVerificacionRequest */
-        ReenviarVerificacionRequest: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
         };
         /** RefreshResponse */
         RefreshResponse: {
@@ -1696,8 +1649,6 @@ export interface components {
             /** Apellido */
             apellido: string;
             rol: components["schemas"]["RolUsuario"];
-            /** Email Verificado */
-            email_verificado: boolean;
             /** Debe Cambiar Password */
             debe_cambiar_password: boolean;
             /** Ultimo Login */
@@ -1719,18 +1670,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** VerificacionResponse */
-        VerificacionResponse: {
-            /** Email Verificado */
-            email_verificado: boolean;
-            /** Mensaje */
-            mensaje: string;
-        };
-        /** VerificarEmailRequest */
-        VerificarEmailRequest: {
-            /** Token */
-            token: string;
         };
     };
     responses: never;
@@ -1823,72 +1762,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PacienteOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verificar_email_api_v1_auth_verificar_email_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerificarEmailRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VerificacionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reenviar_verificacion_api_v1_auth_reenviar_verificacion_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReenviarVerificacionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MensajeResponse"];
                 };
             };
             /** @description Validation Error */

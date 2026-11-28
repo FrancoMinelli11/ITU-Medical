@@ -45,22 +45,22 @@ export function RegistroPage() {
   if (enviado) {
     return (
       <AuthLayout
-        titulo="Revisá tu correo"
-        descripcion="Ya casi está."
+        titulo="Cuenta creada"
+        descripcion="Ya podés reservar turnos."
         pie={
           <Link className="font-medium text-brand-600 underline" to="/login">
-            Volver al inicio de sesión
+            Iniciar sesión
           </Link>
         }
       >
         <div className="space-y-3">
           <Alerta tipo="exito">
-            Te enviamos un enlace a <strong>{enviado}</strong>. Confirmalo para poder
-            reservar turnos.
+            Registramos tu correo <strong>{enviado}</strong> para notificaciones y
+            recuperación de contraseña.
           </Alerta>
           <p className="text-sm text-slate-600">
-            Podés iniciar sesión ahora mismo, pero la reserva de turnos se habilita cuando
-            verificás el correo.
+            Podés iniciar sesión ahora mismo y reservar tu turno. No hace falta
+            verificar el correo.
           </p>
         </div>
       </AuthLayout>
@@ -107,7 +107,7 @@ export function RegistroPage() {
           etiqueta="Correo electrónico"
           type="email"
           autoComplete="email"
-          ayuda="Lo usamos para verificar la cuenta y avisarte de tus turnos."
+          ayuda="Lo usamos para avisarte de tus turnos y recuperar tu contraseña."
           error={errors.email?.message}
           {...register("email")}
         />

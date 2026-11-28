@@ -104,7 +104,7 @@ async def test_cancelacion_habitual_mas_de_24hs_y_libera_horario(
     id_medico = await _crear_medico_con_agenda(client, sesion)
 
     paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     await sesion.login(paciente.dni, PASSWORD)
 
@@ -136,7 +136,7 @@ async def test_cancelacion_habitual_mas_de_24hs_y_libera_horario(
 
     # Verificar que el horario quedó liberado: otro paciente puede reservarlo
     otro_paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     await sesion.login(otro_paciente.dni, PASSWORD)
     res_re_reserva = await client.post(
@@ -155,7 +155,7 @@ async def test_cancelacion_menos_de_24hs_rechaza_habitual_y_permite_rapida(
     id_medico = await _crear_medico_con_agenda(client, sesion)
 
     paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
 
     # Crear turno directo en BD dentro de 4 horas (menos de 24 hs)
@@ -208,7 +208,7 @@ async def test_solicitud_cancelacion_rapida_valida_motivo(
     id_medico = await _crear_medico_con_agenda(client, sesion)
 
     paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     slot_proximo = now_utc() + timedelta(hours=5)
 
@@ -248,7 +248,7 @@ async def test_resolucion_solicitud_cancelacion_por_recepcion(
     id_medico = await _crear_medico_con_agenda(client, sesion)
 
     paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     slot_proximo = now_utc() + timedelta(hours=6)
 
@@ -321,7 +321,7 @@ async def test_cancelacion_desde_recepcion_con_motivo_y_trazabilidad(
     recepcionista = await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
 
     paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     slot = _calcular_slot(dias=2, hora=11, minuto=0)
 

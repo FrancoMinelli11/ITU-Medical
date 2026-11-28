@@ -28,7 +28,7 @@ async def test_login_ok(client, fabrica) -> None:
     assert datos["usuario"]["dni"] == usuario.dni
     assert datos["usuario"]["email"] == usuario.email
     assert datos["usuario"]["rol"] == "PACIENTE"
-    assert datos["usuario"]["email_verificado"] is True
+    assert "email_verificado" not in datos["usuario"]
     assert datos["debe_cambiar_password"] is False
     assert "password_hash" not in datos["usuario"]
 

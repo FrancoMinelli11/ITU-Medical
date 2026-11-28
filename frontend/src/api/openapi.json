@@ -74,7 +74,7 @@
           "auth"
         ],
         "summary": "Registro web de paciente",
-        "description": "RF-01: crea la cuenta sin verificar y encola el correo de verificación.\n\nEl paciente puede iniciar sesión de inmediato, pero no reservar turnos hasta\nconfirmar el enlace (RN-27).",
+        "description": "RF-01: crea la cuenta y el perfil del paciente.\n\nEl correo es obligatorio y único, pero no se verifica: el paciente puede\niniciar sesión y reservar turnos de inmediato.",
         "operationId": "registro_api_v1_auth_registro_post",
         "requestBody": {
           "content": {
@@ -93,89 +93,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PacienteOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/verificar-email": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Confirmar el correo desde el enlace del correo",
-        "operationId": "verificar_email_api_v1_auth_verificar_email_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerificarEmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VerificacionResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/reenviar-verificacion": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Reenviar el correo de verificación",
-        "description": "Respuesta genérica siempre: no confirma si el correo existe o ya está verificado.",
-        "operationId": "reenviar_verificacion_api_v1_auth_reenviar_verificacion_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReenviarVerificacionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MensajeResponse"
                 }
               }
             }
@@ -3861,7 +3778,7 @@
           "apellido"
         ],
         "title": "PacienteCreate",
-        "description": "Alta desde recepción (RF-02).\n\nNo lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el\nprimer ingreso (RN-29). El correo se considera verificado al crearse."
+        "description": "Alta desde recepción (RF-02).\n\nNo lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el\nprimer ingreso (RN-29)."
       },
       "PacienteOut": {
         "properties": {
@@ -3914,10 +3831,6 @@
             ],
             "title": "Fecha Nacimiento"
           },
-          "email_verificado": {
-            "type": "boolean",
-            "title": "Email Verificado"
-          },
           "habilitado": {
             "type": "boolean",
             "title": "Habilitado"
@@ -3940,7 +3853,6 @@
           "email",
           "nombre",
           "apellido",
-          "email_verificado",
           "habilitado",
           "debe_cambiar_password",
           "fecha_creacion"
@@ -4134,21 +4046,6 @@
         ],
         "title": "RecuperarPasswordRequest",
         "description": "RF-21: el par correo + DNI se pide junto (respuesta genérica siempre)."
-      },
-      "ReenviarVerificacionRequest": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "email"
-        ],
-        "title": "ReenviarVerificacionRequest"
       },
       "RefreshResponse": {
         "properties": {
@@ -5027,10 +4924,6 @@
           "rol": {
             "$ref": "#/components/schemas/RolUsuario"
           },
-          "email_verificado": {
-            "type": "boolean",
-            "title": "Email Verificado"
-          },
           "debe_cambiar_password": {
             "type": "boolean",
             "title": "Debe Cambiar Password"
@@ -5079,7 +4972,6 @@
           "nombre",
           "apellido",
           "rol",
-          "email_verificado",
           "debe_cambiar_password"
         ],
         "title": "UsuarioOut"
@@ -5123,40 +5015,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "VerificacionResponse": {
-        "properties": {
-          "email_verificado": {
-            "type": "boolean",
-            "title": "Email Verificado"
-          },
-          "mensaje": {
-            "type": "string",
-            "title": "Mensaje"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email_verificado",
-          "mensaje"
-        ],
-        "title": "VerificacionResponse"
-      },
-      "VerificarEmailRequest": {
-        "properties": {
-          "token": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 16,
-            "title": "Token"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "token"
-        ],
-        "title": "VerificarEmailRequest"
       }
     },
     "securitySchemes": {

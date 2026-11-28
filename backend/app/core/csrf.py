@@ -37,8 +37,6 @@ RUTAS_EXENTAS = frozenset(
         "/auth/registro",
         "/auth/recuperar-password",
         "/auth/restablecer-password",
-        "/auth/verificar-email",
-        "/auth/reenviar-verificacion",
     }
 )
 

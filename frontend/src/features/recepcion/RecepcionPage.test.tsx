@@ -64,7 +64,6 @@ describe("RecepcionPage", () => {
           telefono: null,
           fecha_nacimiento: null,
           habilitado: true,
-          email_verificado: true,
         };
         return HttpResponse.json({
           items: [
@@ -140,7 +139,6 @@ describe("RecepcionPage", () => {
               telefono: null,
               fecha_nacimiento: null,
               habilitado: true,
-              email_verificado: true,
             },
           ],
           page: 1,
@@ -229,7 +227,6 @@ describe("RecepcionPage", () => {
           telefono: null,
           fecha_nacimiento: null,
           habilitado: true,
-          email_verificado: true,
         };
         return HttpResponse.json({
           items: [
@@ -353,7 +350,6 @@ describe("RecepcionPage", () => {
               telefono: null,
               fecha_nacimiento: null,
               habilitado: true,
-              email_verificado: true,
             },
           ],
           page: 1,
@@ -465,7 +461,6 @@ describe("RecepcionPage", () => {
       telefono: null,
       fecha_nacimiento: null,
       habilitado: true,
-      email_verificado: true,
     });
 
     server.use(

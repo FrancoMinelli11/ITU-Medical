@@ -212,7 +212,6 @@ async def get_or_create_usuario(
     rol: RolUsuario,
     nombre: str,
     apellido: str,
-    email_verificado: bool = True,
     debe_cambiar_password: bool = False,
 ) -> Usuario:
     validar_password(password)
@@ -230,7 +229,6 @@ async def get_or_create_usuario(
         rol=rol,
         nombre=nombre,
         apellido=apellido,
-        email_verificado=email_verificado,
         debe_cambiar_password=debe_cambiar_password,
     )
     session.add(usuario)

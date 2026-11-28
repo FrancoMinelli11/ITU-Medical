@@ -22,24 +22,22 @@ por los reales y se agrega el test que cubre cada requisito.
 | P-36 (límite de intentos) | — | `test_rate_limits.py` |
 | P-44 (access 15 min, refresh 7 días) | `core/security.py`, `services/refresh_service.py` | `test_tokens.py` (el turno de las 23:30 es H4) |
 
-### H2.2 — registro, verificación y pacientes
+### H2.2 — registro y pacientes
 
 | Requisito | Implementación | Test |
 |---|---|---|
-| RF-01 (alta web, correo único y verificación) | `app/services/paciente_service.py::registrar_web`, `app/api/v1/endpoints/auth.py` | `test_auth_registro.py` |
+| RF-01 (alta web, correo único) | `app/services/paciente_service.py::registrar_web`, `app/api/v1/endpoints/auth.py` | `test_auth_registro.py` |
 | RF-02 (alta desde recepción) | `app/services/paciente_service.py::crear_desde_recepcion`, `app/api/v1/endpoints/pacientes.py` | `test_pacientes.py` |
-| RF-19 (auditoría de las nuevas operaciones) | `Accion.ALTA_PACIENTE_WEB`, `ALTA_PACIENTE_RECEPCION`, `MODIFICACION_PACIENTE`, `VERIFICACION_EMAIL_ENVIADA`, `EMAIL_VERIFICADO` | `test_auth_registro.py`, `test_auth_verificacion.py`, `test_pacientes.py` |
-| RF-20, CU-11 (verificar correo) | `app/services/verificacion_service.py`, `POST /auth/verificar-email` | `test_auth_verificacion.py` |
+| RF-19 (auditoría de las nuevas operaciones) | `Accion.ALTA_PACIENTE_WEB`, `ALTA_PACIENTE_RECEPCION`, `MODIFICACION_PACIENTE` | `test_auth_registro.py`, `test_pacientes.py` |
 | RF-22, RNF-11 (correo asíncrono e idempotente) | `app/services/notificacion_service.py`, `app/workers/notificaciones.py`, `app/services/email_service.py` | `test_notificaciones.py`, `test_workers.py` |
 | RN-28 (política de contraseñas) | `app/schemas/auth.py::PasswordFuerte` | `test_auth_registro.py` |
 | RN-29 (cambio obligatorio en el primer ingreso) | `app/api/deps.py::require_roles` + `require_password_actualizada` | `test_pacientes.py::test_cuenta_de_recepcion_usa_el_dni_y_bloquea_el_resto` |
-| RN-31 (tokens hasheados, un solo uso) | `verificacion_service.generar/consumir` (`sha256_hex`) | `test_auth_registro.py`, `test_auth_verificacion.py` |
-| RN-32 (un token vigente; no duplicar notificación) | `verificacion_service.generar` invalida el anterior; `enviar_email` no reenvía una fila `ENVIADA` | `test_auth_verificacion.py::test_reenvio_invalida_el_token_anterior`, `test_notificaciones.py::test_worker_es_idempotente` |
-| RN-37 (reenvío: 3 por correo por hora) | `verificacion_service.reenviar` con `RateLimiter` | `test_auth_verificacion.py::test_reenvio_tiene_rate_limit` |
+| RN-31 (token de recuperación hasheado) | `recuperacion_service._generar/restablecer` (`sha256_hex`) | `test_auth_recuperacion.py` |
+| RN-32 (un token vigente; no duplicar notificación) | `recuperacion_service._generar` pisa el anterior; `enviar_email` no reenvía una fila `ENVIADA` | `test_auth_recuperacion.py::test_reenvio_invalida_el_token_anterior`, `test_notificaciones.py::test_worker_es_idempotente` |
+| RN-37 (recuperación: 3 por correo por hora) | `recuperacion_service.solicitar` con `RateLimiter` | `test_auth_recuperacion.py::test_solicitud_tiene_rate_limit` |
 | RNF-03 (permisos server-side en `/pacientes`) | `pacientes.py::StaffDep` | `test_pacientes.py` |
 | P-01, P-02, P-03, P-31 | — | `test_auth_registro.py` |
 | P-04 (alta desde recepción y primer ingreso) | — | `test_pacientes.py` |
-| P-41 (token válido/expirado/usado/inexistente y reenvío) | — | `test_auth_verificacion.py` |
 | P-43 (fallo de SMTP: la operación sigue y la fila queda `FALLIDA`) | — | `test_notificaciones.py` |
 
 ### H2.3 — recuperación y cambio de contraseña
@@ -49,7 +47,7 @@ por los reales y se agrega el test que cubre cada requisito.
 | RF-21, CU-12 (recuperación con correo + DNI) | `app/services/recuperacion_service.py`, `POST /auth/recuperar-password` y `/auth/restablecer-password` | `test_auth_recuperacion.py` |
 | RF-23, CU-13 (cambio obligatorio en el primer ingreso) | `app/services/password_service.py::primer_ingreso`, `POST /auth/primer-ingreso` | `test_auth_cambiar_password.py` |
 | RN-28 (política aplicada a la nueva contraseña) | `PasswordFuerte` en `RestablecerPasswordRequest`, `CambiarPasswordRequest` y `PrimerIngresoRequest` | `test_auth_recuperacion.py`, `test_auth_cambiar_password.py` |
-| RN-31, RN-32 (token hasheado, 1 h, uno vigente) | `recuperacion_service._generar` invalida el anterior; `restablecer` lo consume | `test_auth_recuperacion.py` |
+| RN-31, RN-32 (token hasheado en `USUARIO`, 1 h, uno vigente) | `recuperacion_service._generar` pisa el anterior; `restablecer` lo consume | `test_auth_recuperacion.py` |
 | RN-37 (3 solicitudes por correo por hora) | `recuperacion_service.solicitar` con `RateLimiter` | `test_auth_recuperacion.py::test_solicitud_tiene_rate_limit` |
 | **C2** (el restablecimiento revoca todas las sesiones) | `refresh_service.revocar_sesiones_usuario` en `recuperacion_service.restablecer` y `password_service._aplicar` | `test_auth_recuperacion.py::test_restablecer_revoca_las_sesiones`, `test_auth_cambiar_password.py::test_cambiar_password_revoca_las_sesiones` |
 | P-33 (primer login de cuenta de recepción) | — | `test_auth_cambiar_password.py` |
@@ -62,7 +60,6 @@ por los reales y se agrega el test que cubre cada requisito.
 |---|---|---|
 | RF-01 (registro web desde el SPA) | `frontend/src/features/auth/RegistroPage.tsx` | `RegistroPage.test.tsx` |
 | RF-19, RF-22 (login y cierre de sesión) | `LoginPage.tsx`, `AuthProvider.logout`, `InicioPage.tsx` | `LoginPage.test.tsx`, `App.test.tsx` |
-| RF-20 (verificación de correo) | `VerificarEmailPage.tsx` (token desde el query y reenvío) | `VerificarEmailPage.test.tsx` |
 | RF-21, CU-12 (recuperación desde el SPA) | `RecuperarPasswordPage.tsx`, `RestablecerPasswordPage.tsx` | `RecuperarPasswordPage.test.tsx`, `RestablecerPasswordPage.test.tsx` |
 | RF-23, RN-29, CU-13 (primer ingreso) | `PrimerIngresoPage.tsx` + guard de `debe_cambiar_password` | `PrimerIngresoPage.test.tsx`, `RutaProtegida.test.tsx` |
 | RN-28 (política reflejada en el cliente) | `features/auth/validacion.ts` (`passwordSchema`) | `RegistroPage.test.tsx` |
@@ -94,7 +91,7 @@ tests de las páginas cubren el mensaje local y los del backend el `400 VALIDACI
 
 | Requisito | Implementación | Test |
 |---|---|---|
-| RF-05 (reserva web, verificación requerida) | `app/services/turno_service.py::reservar_web`, `POST /turnos` | `test_turnos.py::test_reserva_web_ok_y_notificacion` |
+| RF-05 (reserva web sin verificación de correo) | `app/services/turno_service.py::reservar_web`, `POST /turnos` | `test_turnos.py::test_reserva_web_ok_y_notificacion` |
 | RF-06 (prevención turnos duplicados mismo médico) | `turno_service.py` + `ex_turno_medico` | `test_turnos.py::test_reserva_duplicada_mismo_medico_falla` |
 | RF-07 (creación de turnos desde recepción) | `app/services/turno_service.py::reservar_recepcion`, `POST /turnos/recepcion` | `test_turnos.py::test_reserva_recepcion_ok` |
 | RF-25, RN-33 (prevención solapamiento mismo paciente) | `turno_service.py` + `ex_turno_paciente` | `test_turnos.py::test_reserva_solapada_mismo_paciente_distintos_medicos_falla` |
@@ -105,6 +102,7 @@ tests de las páginas cubren el mensaje local y los del backend el `400 VALIDACI
 | RNF-02 (integridad y transaccionalidad atómica) | Rollback total ante `IntegrityError`, exclusion constraints con `btree_gist` | `test_turnos.py::test_reserva_concurrente_mismo_slot` |
 | RNF-03 (permisos server-side en turnos) | `turnos.py`, `turno_service.listar_turnos`, `obtener_turno` | `test_turnos.py::test_listar_turnos_permisos_y_filtros` |
 | P-08, P-09, P-10, P-11, P-32, P-37, P-38 | — | `test_turnos.py` |
+| P-32 (reserva sin verificación) | — | `test_turnos.py::test_reserva_web_sin_verificacion_funciona` |
 
 ### H5 — cancelaciones y solicitudes rápidas
 
@@ -210,7 +208,7 @@ Decisiones con impacto en trazabilidad:
 | RF-15, RF-16 | `turno_service`, `restriccion_service` |
 | RF-17, RF-18 | `agenda_service` |
 | RF-19 | `auditoria_service` |
-| RF-20, RF-21, RF-22, RF-23 | `auth_service`, `notificacion_service` |
+| RF-21, RF-22, RF-23 | `auth_service`, `notificacion_service` |
 | RF-24, RF-25, RF-26, RF-27 | `cancelacion_service`, `turno_service`, `agenda_service`, rate limit |
 
 ## Reglas de negocio
@@ -232,9 +230,9 @@ Decisiones con impacto en trazabilidad:
 
 | P | Archivo |
 |---|---|
-| P-01..P-04, P-31, P-41, P-43 | `backend/tests/test_auth_registro.py`, `test_auth_verificacion.py`, `test_pacientes.py`, `test_notificaciones.py` (H2.2) |
+| P-01..P-04, P-31, P-43 | `backend/tests/test_auth_registro.py`, `test_pacientes.py`, `test_notificaciones.py` (H2.2) |
 | P-05..P-07, P-33, P-36 | `backend/tests/test_auth_login.py`, `test_auth_primer_ingreso.py`, `test_auth_cambiar_password.py`, `test_rate_limits.py` (H2.1/H2.3) |
-| P-08..P-11, P-37, P-38, P-42 | `backend/tests/integration/test_turnos_reserva.py`, `test_turnos_concurrencia.py` |
+| P-08..P-11, P-32, P-37, P-38, P-42 | `backend/tests/integration/test_turnos_reserva.py`, `test_turnos_concurrencia.py` |
 | P-12..P-16 | `backend/tests/integration/test_turnos_cancelacion.py` |
 | P-17..P-21 | `backend/tests/integration/test_turnos_llegada.py`, `test_turnos_orden.py`, `test_turnos_ausencia.py` |
 | P-22, P-23 | `backend/tests/integration/test_notas.py` |
@@ -242,7 +240,7 @@ Decisiones con impacto en trazabilidad:
 | P-27, P-28, P-40 | `backend/tests/integration/test_agenda_*.py` |
 | P-29 | `backend/tests/test_permisos.py` |
 | P-30 | `backend/tests/test_auditoria.py` (H2.1; cada hito suma sus acciones) |
-| P-32, P-34, P-35 | `backend/tests/test_auth_recuperacion.py` (H2.3; P-32 se difiere a H4) |
+| P-34, P-35 | `backend/tests/test_auth_recuperacion.py` (H2.3) |
 | P-39 | `backend/tests/integration/test_scheduler_recordatorio.py` |
 | P-44 | `backend/tests/test_tokens.py` (parcial, H2.1) + `test_zona_horaria.py` (H4) |
 | P-45 | `backend/tests/integration/test_backup_restore.py` |

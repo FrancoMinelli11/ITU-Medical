@@ -15,7 +15,6 @@ const PACIENTE = {
   apellido: "Perez",
   telefono: null,
   fecha_nacimiento: null,
-  email_verificado: false,
   habilitado: true,
   debe_cambiar_password: false,
   fecha_creacion: "2026-11-15T10:00:00Z",
@@ -33,7 +32,7 @@ async function completar(datos: { password: string; confirmar: string }) {
   return usuario;
 }
 
-test("el registro exitoso pide verificar el correo", async () => {
+test("el registro exitoso permite reservar sin verificar el correo", async () => {
   server.use(
     http.post("*/api/v1/auth/registro", () =>
       HttpResponse.json(PACIENTE, { status: 201 }),
@@ -44,9 +43,10 @@ test("el registro exitoso pide verificar el correo", async () => {
   await completar({ password: "Password123!", confirmar: "Password123!" });
 
   expect(
-    await screen.findByRole("heading", { name: /revisá tu correo/i }),
+    await screen.findByRole("heading", { name: /cuenta creada/i }),
   ).toBeInTheDocument();
   expect(screen.getByText(/ana@example.com/)).toBeInTheDocument();
+  expect(screen.getByText(/no hace falta verificar el correo/i)).toBeInTheDocument();
 });
 
 test("la contraseña débil se rechaza en el cliente (RN-28)", async () => {

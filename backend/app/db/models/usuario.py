@@ -3,7 +3,16 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, Index, String, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    Index,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,10 +39,14 @@ class Usuario(Base):
     nombre: Mapped[str] = mapped_column(String(120), nullable=False)
     apellido: Mapped[str] = mapped_column(String(120), nullable=False)
     habilitado: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
-    email_verificado: Mapped[bool] = mapped_column(
+    debe_cambiar_password: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
-    debe_cambiar_password: Mapped[bool] = mapped_column(
+    # Recuperación de contraseña sin tabla auxiliar: un único token vigente por
+    # usuario. Cada solicitud pisa el hash y la expiración anteriores.
+    reset_token_hash: Mapped[str | None] = mapped_column(String(128), unique=True)
+    reset_token_expiracion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reset_token_usado: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
     fecha_creacion: Mapped[datetime] = mapped_column(

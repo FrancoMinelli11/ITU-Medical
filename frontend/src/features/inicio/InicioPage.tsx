@@ -188,32 +188,6 @@ export function InicioPage() {
               <Icon name="arrow" />
             </Link>
           </section>
-
-          {/* Banner de Estado de Cuenta */}
-          {usuario.email_verificado ? (
-            <section className="info-banner">
-              <span>
-                <Icon name="check" />
-              </span>
-              <div>
-                <b>Tu cuenta está verificada</b>
-                <p>Podés reservar y gestionar turnos sin restricciones.</p>
-              </div>
-            </section>
-          ) : (
-            <section className="info-banner" style={{ borderColor: "#f3c3ba", background: "#fdf3f1" }}>
-              <span style={{ color: "#d9534f" }}>
-                <Icon name="bell" />
-              </span>
-              <div>
-                <b>Tu correo electrónico todavía no fue verificado</b>
-                <p>La reserva de turnos requiere que confirmes tu dirección de correo.</p>
-              </div>
-              <Link to="/verificar-email" style={{ color: "#c9302c" }}>
-                Verificar correo
-              </Link>
-            </section>
-          )}
         </>
       )}
 

@@ -33,8 +33,10 @@ React SPA  ->  /api/v1  ->  FastAPI (async)  ->  PostgreSQL 16
 
 Entidades: `usuario`, `paciente`, `medico`, `especialidad`, `horario_medico`,
 `bloqueo_agenda`, `turno`, `nota_seguimiento`, `solicitud_cancelacion`,
-`restriccion_usuario`, `auditoria`, `verificacion_email`,
-`recuperacion_password` y `notificacion`.
+`restriccion_usuario`, `auditoria` y `notificacion`.
+
+La recuperación de contraseña no usa tabla auxiliar: `usuario` guarda
+`reset_token_hash`, `reset_token_expiracion` y `reset_token_usado`.
 
 Reglas físicas principales:
 
@@ -114,8 +116,7 @@ middleware: así el chequeo corre después del ruteo, un `POST` a una ruta
 solo-`GET` sigue dando `405` y todo endpoint nuevo queda protegido por defecto.
 
 Rutas exentas (no hay sesión todavía): `/auth/login`, `/auth/registro`,
-`/auth/recuperar-password`, `/auth/restablecer-password`,
-`/auth/verificar-email`, `/auth/reenviar-verificacion`. El resto de las
+`/auth/recuperar-password` y `/auth/restablecer-password`. El resto de las
 mutaciones, incluido `/auth/refresh`, exigen `X-CSRF-Token` igual a la cookie;
 si falta o no coincide: `403 CSRF_INVALIDO` con `Cache-Control: no-store`.
 
@@ -131,7 +132,6 @@ un `EVAL`, ventana fija desde el primer intento):
 | DNI | 5 / 15 min | `RATE_LIMIT_LOGIN_DNI` |
 | IP | 20 / 15 min | `RATE_LIMIT_LOGIN_IP` |
 | Recuperación | 3 / hora | `RATE_LIMIT_PASSWORD_RESET` |
-| Reenvío de verificación | 3 / hora | `RATE_LIMIT_VERIFICATION_RESEND` |
 | Reserva de turnos | 10 / hora | `RATE_LIMIT_BOOKING` |
 
 El bloqueo se evalúa **antes** de verificar la contraseña: el intento siguiente
@@ -168,26 +168,17 @@ cuando el DNI no existe: el tiempo de respuesta no enumera cuentas. La causa
 real del rechazo (`USUARIO_INEXISTENTE`, `PASSWORD_INCORRECTA`,
 `CUENTA_DESHABILITADA`) queda solo en `AUDITORIA`.
 
-### 5.9 Registro y verificación de correo (RF-01, RF-20, RN-31, RN-32)
+### 5.9 Registro de pacientes (RF-01, RN-30, RN-32)
 
-- `POST /auth/registro` crea `USUARIO` (rol `PACIENTE`, `email_verificado =
-  false`) y `PACIENTE` en **una sola transacción**. Si el DNI o el correo ya
-  existen responde `409 DNI_DUPLICADO` / `409 EMAIL_DUPLICADO`.
-- El token de verificación es opaco y se guarda **hasheado** (SHA-256), con
-  expiración de 24 h. Cada emisión marca como usado el token anterior del mismo
-  usuario: solo hay uno vigente (RN-32).
-- La fila de `NOTIFICACION` se crea en la misma transacción; el encolado en ARQ
-  ocurre **después del commit** y es *best effort*: si Redis o SMTP fallan, la
-  cuenta queda creada y la notificación en `PENDIENTE`/`FALLIDA` (RNF-11).
-- `POST /auth/verificar-email` consume el token (`400 TOKEN_INVALIDO`,
-  `TOKEN_USADO` o `TOKEN_EXPIRADO`) y marca `email_verificado = true`.
-- `POST /auth/reenviar-verificacion` responde **siempre** `202` con el mismo
-  mensaje, exista o no la cuenta, y aplica RN-37 (3 por correo por hora).
-- Un paciente sin verificar **puede iniciar sesión**, pero no reservar turnos
-  (la reserva se implementa en H3 y valida `email_verificado`).
-- El alta desde recepción (`POST /pacientes`) no envía correo: marca
-  `email_verificado = true`, usa el DNI como contraseña temporal y exige el
-  cambio en el primer ingreso (RF-02, RN-29).
+- `POST /auth/registro` crea `USUARIO` (rol `PACIENTE`) y `PACIENTE` en **una
+  sola transacción**. Si el DNI o el correo ya existen responde `409
+  DNI_DUPLICADO` / `409 EMAIL_DUPLICADO`.
+- El correo es obligatorio y único, pero **no se verifica**: el paciente puede
+  iniciar sesión y reservar turnos de inmediato. El correo se usa para
+  notificaciones y recuperación de contraseña.
+- El alta no crea ninguna notificación; el teléfono sigue siendo opcional.
+- El alta desde recepción (`POST /pacientes`) usa el DNI como contraseña temporal
+  y exige el cambio en el primer ingreso (RF-02, RN-29).
 
 ### 5.10 Recuperación y cambio de contraseña (RF-21, RF-23, C2)
 
@@ -195,8 +186,10 @@ real del rechazo (`USUARIO_INEXISTENTE`, `PASSWORD_INCORRECTA`,
   lo mismo (`200`), exista o no el par, para no enumerar cuentas. Aplica RN-37
   (3 solicitudes por correo por hora) y solo genera token si el usuario está
   habilitado.
-- El token de recuperación es opaco, se guarda hasheado (SHA-256), expira en
-  1 hora, es de un solo uso y cada solicitud invalida el anterior (RN-31/32).
+- El token de recuperación es opaco, se guarda hasheado (SHA-256) en
+  `USUARIO.reset_token_hash`, expira en 1 hora, es de un solo uso y cada
+  solicitud pisa el anterior (RN-31/32). El token anterior deja de existir y
+  responde `TOKEN_INVALIDO`.
 - `POST /auth/restablecer-password` consume el token, valida RN-28, actualiza la
   contraseña, deja `debe_cambiar_password = false` y **revoca todas las familias
   de refresh del usuario** (C2).
@@ -221,7 +214,7 @@ Implementado en H2.2:
 
 - `app/services/notificacion_service.py`: `crear` (fila, sin commit),
   `despachar` (encola `enviar_email` en ARQ y **nunca** lanza) y los cuerpos de
-  verificación y recuperación.
+  recuperación y turnos.
 - `app/workers/notificaciones.py::enviar_email`: incrementa `intentos`, envía
   por SMTP en un hilo aparte y deja la fila `ENVIADA` o `FALLIDA`. Si ya está
   `ENVIADA` no reenvía (idempotencia). Ante error con intentos disponibles lanza
@@ -252,13 +245,11 @@ abierta más de 15 minutos, un logout con `401` dejaría el refresh vivo y la
 sesión "reviviría" en la próxima recarga. Revoca la familia desde la cookie y
 limpia ambas cookies.
 
-Implementado en H2.2 (registro, verificación y pacientes):
+Implementado en H2.2 (registro y pacientes):
 
 | Método y ruta | Auth | Éxito | Errores propios |
 |---|---|---|---|
 | `POST /auth/registro` | — (sin CSRF) | `201 PacienteOut` | `400 VALIDACION`, `409 DNI_DUPLICADO`, `409 EMAIL_DUPLICADO` |
-| `POST /auth/verificar-email` | — (sin CSRF) | `200 {email_verificado, mensaje}` | `400 TOKEN_INVALIDO`, `400 TOKEN_USADO`, `400 TOKEN_EXPIRADO` |
-| `POST /auth/reenviar-verificacion` | — (sin CSRF) | `202 {mensaje}` (genérico) | `400 VALIDACION`, `429 RATE_LIMIT_EXCEDIDO` |
 | `GET /pacientes` | Recepción/Admin + CSRF n/a | `200 {items, page, page_size, total, pages}` | `401 NO_AUTENTICADO`, `403 SIN_PERMISO`, `403 CAMBIO_PASSWORD_REQUERIDO` |
 | `POST /pacientes` | Recepción/Admin + CSRF | `201 PacienteOut` | `409 DNI_DUPLICADO`, `409 EMAIL_DUPLICADO` |
 | `GET /pacientes/{id}` | Recepción/Admin | `200 PacienteOut` | `404 PACIENTE_NO_ENCONTRADO` |

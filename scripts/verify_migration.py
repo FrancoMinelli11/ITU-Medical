@@ -151,13 +151,11 @@ async def _verificar_estructura(conn: asyncpg.Connection) -> None:
         "solicitud_cancelacion",
         "restriccion_usuario",
         "auditoria",
-        "verificacion_email",
-        "recuperacion_password",
         "notificacion",
         "alembic_version",
     }
     check(
-        "14 tablas del DER + alembic_version",
+        "12 tablas del DER + alembic_version",
         nombres == esperadas,
         f"(faltan: {sorted(esperadas - nombres)}, sobran: {sorted(nombres - esperadas)})",
     )

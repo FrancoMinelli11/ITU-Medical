@@ -7,7 +7,6 @@ export interface Usuario {
   nombre: string;
   apellido: string;
   rol: Rol;
-  email_verificado: boolean;
   debe_cambiar_password: boolean;
   ultimo_login: string | null;
   telefono?: string | null;
@@ -23,7 +22,6 @@ export interface PacienteOut {
   apellido: string;
   telefono: string | null;
   fecha_nacimiento: string | null;
-  email_verificado: boolean;
   habilitado: boolean;
   debe_cambiar_password: boolean;
   fecha_creacion: string;
@@ -45,11 +43,6 @@ export interface RefreshResponse {
 }
 
 export interface MensajeResponse {
-  mensaje: string;
-}
-
-export interface VerificacionResponse {
-  email_verificado: boolean;
   mensaje: string;
 }
 

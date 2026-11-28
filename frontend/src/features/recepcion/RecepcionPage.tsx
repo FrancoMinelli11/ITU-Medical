@@ -986,7 +986,7 @@ export function RecepcionPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs text-slate-600">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs text-slate-600">
                   <div>
                     <span className="font-semibold block text-slate-400">DNI</span>
                     <span className="font-bold text-slate-900">{pacienteSeleccionado.dni}</span>
@@ -994,10 +994,6 @@ export function RecepcionPage() {
                   <div>
                     <span className="font-semibold block text-slate-400">Teléfono</span>
                     <span className="font-bold text-slate-900">{pacienteSeleccionado.telefono || "No registrado"}</span>
-                  </div>
-                  <div>
-                    <span className="font-semibold block text-slate-400">Email Verificado</span>
-                    <span className="font-bold text-slate-900">{pacienteSeleccionado.email_verificado ? "Sí" : "Pendiente"}</span>
                   </div>
                   <div>
                     <span className="font-semibold block text-slate-400">Estado</span>

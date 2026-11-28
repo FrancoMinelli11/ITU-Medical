@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import scripts.verify_migration as verify  # noqa: E402
+import scripts.verify_migration as verify
 
 pytestmark = pytest.mark.integration
 
@@ -38,7 +38,7 @@ BASE_TEMPORAL = f"turnos_test_migration_{os.environ.get('PYTEST_XDIST_WORKER', '
 # con nombre propio y para detectar si el script deja de comprobar algo.
 CHECKS_ESPERADOS = [
     # [2] estructura
-    "14 tablas del DER + alembic_version",
+    "12 tablas del DER + alembic_version",
     "btree_gist instalada",
     "exclusion constraints por médico y por paciente",
     "rango_turno es IMMUTABLE",

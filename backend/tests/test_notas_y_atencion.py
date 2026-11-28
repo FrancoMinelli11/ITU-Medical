@@ -86,7 +86,7 @@ async def test_atender_turno_ok(client: Any, sesion: Any, fabrica: Any) -> None:
     med_user, id_medico = await _crear_medico_completo(fabrica, sesion)
 
     paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
@@ -140,7 +140,7 @@ async def test_atender_turno_invalido_falla(client: Any, sesion: Any, fabrica: A
     med2_user, _id_med2 = await _crear_medico_completo(fabrica, sesion, nombre="DocDos")
 
     paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
@@ -190,7 +190,7 @@ async def test_crear_y_modificar_nota_medica_ok(client: Any, sesion: Any, fabric
     """P-22, RF-14: El médico registra y luego modifica una anotación médica de seguimiento."""
     med_user, id_medico = await _crear_medico_completo(fabrica, sesion)
     paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
@@ -253,7 +253,7 @@ async def test_acceso_notas_medicas_restringido(client: Any, sesion: Any, fabric
     med2_user, _ = await _crear_medico_completo(fabrica, sesion, nombre="DocSegundo")
 
     paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     recep_user = await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
 
@@ -329,7 +329,7 @@ async def test_medico_sin_relacion_clinica_rechazado(
     """3.a, RN-24, P-23: Un médico sin turnos con el paciente no puede crear ni leer notas."""
     med_user, _id_med = await _crear_medico_completo(fabrica, sesion, nombre="DocSinRelacion")
     paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
@@ -367,7 +367,7 @@ async def test_administrador_no_puede_crear_notas_medicas(
     admin = await _admin_user(fabrica, sesion)
     med_user, id_med = await _crear_medico_completo(fabrica, sesion, nombre="DocConRelacion")
     paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
+        rol=RolUsuario.PACIENTE, password=PASSWORD
     )
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
