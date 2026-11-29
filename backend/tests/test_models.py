@@ -15,8 +15,6 @@ def test_tablas_del_der_registradas() -> None:
         "solicitud_cancelacion",
         "restriccion_usuario",
         "auditoria",
-        "verificacion_email",
-        "recuperacion_password",
         "notificacion",
     }
     assert esperadas <= set(Base.metadata.tables)

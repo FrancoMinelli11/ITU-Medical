@@ -4,7 +4,7 @@ Uso:
     python scripts/seed.py
 
 Cubre el escenario S-14: 1 administrador, 2 recepcionistas, 3 médicos en 3
-especialidades distintas y 2 pacientes con email verificado. Correrlo dos veces
+especialidades distintas y 2 pacientes con correo registrado. Correrlo dos veces
 no duplica filas.
 
 Incluye una normalización de los datos del seed anterior (un correo por rol y
@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 from sqlalchemy import or_, select, update
@@ -29,6 +29,7 @@ from app.core.config import get_settings  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.models import (  # noqa: E402
     Especialidad,
+    HorarioMedico,
     Medico,
     Paciente,
     RolUsuario,
@@ -211,7 +212,6 @@ async def get_or_create_usuario(
     rol: RolUsuario,
     nombre: str,
     apellido: str,
-    email_verificado: bool = True,
     debe_cambiar_password: bool = False,
 ) -> Usuario:
     validar_password(password)
@@ -229,7 +229,6 @@ async def get_or_create_usuario(
         rol=rol,
         nombre=nombre,
         apellido=apellido,
-        email_verificado=email_verificado,
         debe_cambiar_password=debe_cambiar_password,
     )
     session.add(usuario)
@@ -283,6 +282,27 @@ async def get_or_create_paciente(session, *, usuario: Usuario, fecha_nacimiento:
         paciente.fecha_nacimiento = fecha_nacimiento
         await session.flush()
     return paciente
+
+
+async def asegurar_horarios_seed(session, medico: Medico) -> None:
+    """Crea horarios lunes-viernes 9-13 hs, 30 min, si no existen ya."""
+    existente = await session.scalar(
+        select(HorarioMedico).where(HorarioMedico.id_medico == medico.id_medico).limit(1)
+    )
+    if existente is not None:
+        return  # ya tiene horarios: idempotente
+
+    for dia in range(0, 5):  # 0=Lunes … 4=Viernes
+        horario = HorarioMedico(
+            id_medico=medico.id_medico,
+            dia_semana=dia,
+            hora_inicio=time(9, 0),
+            hora_fin=time(13, 0),
+            duracion_minutos=30,
+            activo=True,
+        )
+        session.add(horario)
+    await session.flush()
 
 
 def datos_con_admin_configurable(datos: DatosUsuario, settings) -> DatosUsuario:
@@ -340,6 +360,13 @@ async def main() -> None:
                 matricula=matricula,
             )
 
+        for email, _nombre_especialidad, _matricula in ASIGNACIONES_MEDICOS:
+            medico_obj = await session.scalar(
+                select(Medico).where(Medico.id_usuario == usuarios[email].id_usuario)
+            )
+            if medico_obj:
+                await asegurar_horarios_seed(session, medico_obj)
+
         for email, nacimiento in NACIMIENTOS.items():
             await get_or_create_paciente(
                 session,
@@ -357,7 +384,8 @@ async def main() -> None:
             print(f"  - {cambio}")
         print()
 
-    print("Seed completado (S-14). Todos los correos quedan verificados.")
+    print("Seed completado (S-14). Todos los correos quedan registrados.")
+    print("Horarios: lunes-viernes 09:00-13:00 cada 30 min para los 3 médicos.")
     print("Credenciales de desarrollo:")
     for credencial in credenciales:
         print(f"  {credencial.descripcion:<18} {credencial.email:<26} {credencial.password}")

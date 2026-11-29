@@ -74,7 +74,7 @@
           "auth"
         ],
         "summary": "Registro web de paciente",
-        "description": "RF-01: crea la cuenta sin verificar y encola el correo de verificación.\n\nEl paciente puede iniciar sesión de inmediato, pero no reservar turnos hasta\nconfirmar el enlace (RN-27).",
+        "description": "RF-01: crea la cuenta y el perfil del paciente.\n\nEl correo es obligatorio y único, pero no se verifica: el paciente puede\niniciar sesión y reservar turnos de inmediato.",
         "operationId": "registro_api_v1_auth_registro_post",
         "requestBody": {
           "content": {
@@ -93,89 +93,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PacienteOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/verificar-email": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Confirmar el correo desde el enlace del correo",
-        "operationId": "verificar_email_api_v1_auth_verificar_email_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerificarEmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VerificacionResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/reenviar-verificacion": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Reenviar el correo de verificación",
-        "description": "Respuesta genérica siempre: no confirma si el correo existe o ya está verificado.",
-        "operationId": "reenviar_verificacion_api_v1_auth_reenviar_verificacion_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReenviarVerificacionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MensajeResponse"
                 }
               }
             }
@@ -2836,6 +2753,181 @@
           }
         }
       }
+    },
+    "/api/v1/usuarios": {
+      "get": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Listar cuentas (Administrador)",
+        "operationId": "listar_api_v1_usuarios_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "DNI, nombre, apellido o correo",
+              "title": "Q"
+            },
+            "description": "DNI, nombre, apellido o correo"
+          },
+          {
+            "name": "rol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RolUsuario"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por rol",
+              "title": "Rol"
+            },
+            "description": "Filtrar por rol"
+          },
+          {
+            "name": "habilitado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por cuentas habilitadas o deshabilitadas",
+              "title": "Habilitado"
+            },
+            "description": "Filtrar por cuentas habilitadas o deshabilitadas"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagina_UsuarioAdminOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{id_usuario}": {
+      "patch": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Habilitar o deshabilitar una cuenta (Administrador)",
+        "description": "Deshabilitar corta el acceso en el siguiente request y revoca el refresh.",
+        "operationId": "actualizar_api_v1_usuarios__id_usuario__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_usuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id Usuario"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3371,12 +3463,11 @@
       },
       "LoginRequest": {
         "properties": {
-          "dni": {
+          "identificador": {
             "type": "string",
-            "maxLength": 8,
-            "minLength": 7,
-            "pattern": "^\\d{7,8}$",
-            "title": "Dni"
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Identificador"
           },
           "password": {
             "type": "string",
@@ -3388,11 +3479,11 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "dni",
+          "identificador",
           "password"
         ],
         "title": "LoginRequest",
-        "description": "El DNI va como texto siempre (RN-30): nunca `int`, perdería ceros."
+        "description": "Identificador único: DNI (texto) o correo electrónico.\n\nEl DNI viaja como texto (RN-30) para no perder ceros. El correo se normaliza\na minúsculas y se valida con un formato básico que admite dominios internos."
       },
       "LoginResponse": {
         "properties": {
@@ -3437,7 +3528,6 @@
           },
           "email": {
             "type": "string",
-            "format": "email",
             "title": "Email"
           },
           "nombre": {
@@ -3812,7 +3902,6 @@
           },
           "email": {
             "type": "string",
-            "format": "email",
             "title": "Email"
           },
           "nombre": {
@@ -3861,7 +3950,7 @@
           "apellido"
         ],
         "title": "PacienteCreate",
-        "description": "Alta desde recepción (RF-02).\n\nNo lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el\nprimer ingreso (RN-29). El correo se considera verificado al crearse."
+        "description": "Alta desde recepción (RF-02).\n\nNo lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el\nprimer ingreso (RN-29)."
       },
       "PacienteOut": {
         "properties": {
@@ -3914,10 +4003,6 @@
             ],
             "title": "Fecha Nacimiento"
           },
-          "email_verificado": {
-            "type": "boolean",
-            "title": "Email Verificado"
-          },
           "habilitado": {
             "type": "boolean",
             "title": "Habilitado"
@@ -3940,7 +4025,6 @@
           "email",
           "nombre",
           "apellido",
-          "email_verificado",
           "habilitado",
           "debe_cambiar_password",
           "fecha_creacion"
@@ -3952,8 +4036,7 @@
           "email": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "email"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -4096,6 +4179,46 @@
         ],
         "title": "Pagina[PacienteOut]"
       },
+      "Pagina_UsuarioAdminOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsuarioAdminOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page Size"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "pages"
+        ],
+        "title": "Pagina[UsuarioAdminOut]"
+      },
       "PrimerIngresoRequest": {
         "properties": {
           "password_nueva": {
@@ -4115,7 +4238,6 @@
         "properties": {
           "email": {
             "type": "string",
-            "format": "email",
             "title": "Email"
           },
           "dni": {
@@ -4134,21 +4256,6 @@
         ],
         "title": "RecuperarPasswordRequest",
         "description": "RF-21: el par correo + DNI se pide junto (respuesta genérica siempre)."
-      },
-      "ReenviarVerificacionRequest": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "email"
-        ],
-        "title": "ReenviarVerificacionRequest"
       },
       "RefreshResponse": {
         "properties": {
@@ -4188,7 +4295,6 @@
           },
           "email": {
             "type": "string",
-            "format": "email",
             "title": "Email"
           },
           "password": {
@@ -5001,7 +5107,7 @@
         ],
         "title": "TurnosListResponse"
       },
-      "UsuarioOut": {
+      "UsuarioAdminOut": {
         "properties": {
           "id_usuario": {
             "type": "string",
@@ -5027,9 +5133,73 @@
           "rol": {
             "$ref": "#/components/schemas/RolUsuario"
           },
-          "email_verificado": {
+          "habilitado": {
             "type": "boolean",
-            "title": "Email Verificado"
+            "title": "Habilitado"
+          },
+          "debe_cambiar_password": {
+            "type": "boolean",
+            "title": "Debe Cambiar Password"
+          },
+          "fecha_creacion": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha Creacion"
+          },
+          "ultimo_login": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Login"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_usuario",
+          "dni",
+          "email",
+          "nombre",
+          "apellido",
+          "rol",
+          "habilitado",
+          "debe_cambiar_password",
+          "fecha_creacion",
+          "ultimo_login"
+        ],
+        "title": "UsuarioAdminOut",
+        "description": "Vista de administración: incluye estado y rol, nunca el hash."
+      },
+      "UsuarioOut": {
+        "properties": {
+          "id_usuario": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id Usuario"
+          },
+          "dni": {
+            "type": "string",
+            "title": "Dni"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "apellido": {
+            "type": "string",
+            "title": "Apellido"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolUsuario"
           },
           "debe_cambiar_password": {
             "type": "boolean",
@@ -5079,10 +5249,24 @@
           "nombre",
           "apellido",
           "rol",
-          "email_verificado",
           "debe_cambiar_password"
         ],
         "title": "UsuarioOut"
+      },
+      "UsuarioUpdate": {
+        "properties": {
+          "habilitado": {
+            "type": "boolean",
+            "title": "Habilitado"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "habilitado"
+        ],
+        "title": "UsuarioUpdate",
+        "description": "Único campo mutable desde la administración: habilitar o deshabilitar.\n\nNo se permite borrar cuentas: los turnos y la auditoría las referencian\n(`ondelete` por defecto) y la baja lógica preserva la trazabilidad."
       },
       "ValidationError": {
         "properties": {
@@ -5123,40 +5307,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "VerificacionResponse": {
-        "properties": {
-          "email_verificado": {
-            "type": "boolean",
-            "title": "Email Verificado"
-          },
-          "mensaje": {
-            "type": "string",
-            "title": "Mensaje"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email_verificado",
-          "mensaje"
-        ],
-        "title": "VerificacionResponse"
-      },
-      "VerificarEmailRequest": {
-        "properties": {
-          "token": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 16,
-            "title": "Token"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "token"
-        ],
-        "title": "VerificarEmailRequest"
       }
     },
     "securitySchemes": {

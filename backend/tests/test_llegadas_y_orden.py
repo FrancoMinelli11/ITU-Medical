@@ -98,9 +98,7 @@ async def test_registro_llegada_ok_y_duplicada_rechazada(
     id_medico = await _crear_medico_con_agenda(client, sesion)
     await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     fecha_base = (to_local(now_utc()) + timedelta(days=2)).date()
     slot = dt.combine(fecha_base, dtime(10, 0), tzinfo=LOCAL_TZ).astimezone()
 

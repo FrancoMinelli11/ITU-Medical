@@ -11,7 +11,6 @@ from app.core.timezone import now_utc
 from app.db.models.auditoria import Auditoria
 from app.db.models.enums import EstadoNotificacion, TipoNotificacion
 from app.db.models.notificacion import Notificacion
-from app.db.models.recuperacion_password import RecuperacionPassword
 from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
 
@@ -49,14 +48,12 @@ async def test_solicitud_con_par_valido(client, fabrica, buzon) -> None:
     assert len(buzon.de(usuario.email, buzon.ASUNTO_RECUPERACION)) == 1
 
     async with SessionLocal() as session:
-        fila = await session.scalar(
-            select(RecuperacionPassword).where(
-                RecuperacionPassword.id_usuario == usuario.id_usuario
-            )
-        )
+        fila = await session.get(Usuario, usuario.id_usuario)
         assert fila is not None
-        assert fila.usado is False
-        assert fila.fecha_expiracion - now_utc() > timedelta(minutes=50)
+        assert fila.reset_token_hash is not None
+        assert fila.reset_token_usado is False
+        assert fila.reset_token_expiracion is not None
+        assert fila.reset_token_expiracion - now_utc() > timedelta(minutes=50)
 
         notificacion = await session.scalar(
             select(Notificacion).where(Notificacion.id_usuario_destinatario == usuario.id_usuario)
@@ -69,8 +66,20 @@ async def test_solicitud_con_par_valido(client, fabrica, buzon) -> None:
         assert "RECUPERACION_SOLICITADA" in {fila.accion for fila in acciones}
 
 
+async def test_solicitud_con_dominio_interno(client, fabrica, buzon) -> None:
+    """Los usuarios del seed usan `@turnos.local`; la recuperación debe aceptarlos."""
+    usuario = await _crear_usuario(
+        fabrica, email="interno@turnos.local", dni="30555777", nombre="Interno"
+    )
+
+    respuesta = await _solicitar(client, usuario.email, usuario.dni)
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert len(buzon.de(usuario.email, buzon.ASUNTO_RECUPERACION)) == 1
+
+
 async def test_par_inexistente_respuesta_generica(client, fabrica, buzon) -> None:
-    """P-34: misma respuesta, sin correo y sin fila de token."""
+    """P-34: misma respuesta, sin correo y sin token."""
     usuario = await _crear_usuario(fabrica, email="otro@example.com")
 
     respuesta = await _solicitar(client, usuario.email, "39999999")
@@ -79,8 +88,9 @@ async def test_par_inexistente_respuesta_generica(client, fabrica, buzon) -> Non
     assert respuesta.json() == {"mensaje": GENERICO}
     assert buzon.envios == []
     async with SessionLocal() as session:
-        filas = (await session.scalars(select(RecuperacionPassword))).all()
-        assert filas == []
+        fila = await session.get(Usuario, usuario.id_usuario)
+        assert fila is not None
+        assert fila.reset_token_hash is None
 
 
 async def test_correo_inexistente_respuesta_generica(client, buzon) -> None:
@@ -110,19 +120,21 @@ async def test_restablecer_ok(client, fabrica, buzon) -> None:
     assert respuesta.status_code == 200, respuesta.text
     assert respuesta.json()["mensaje"].startswith("Contraseña actualizada")
 
-    viejo = await client.post("/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD})
+    viejo = await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
+    )
     assert viejo.status_code == 401
 
-    nuevo = await client.post("/api/v1/auth/login", json={"dni": usuario.dni, "password": NUEVA})
+    nuevo = await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": NUEVA}
+    )
     assert nuevo.status_code == 200
     assert nuevo.json()["debe_cambiar_password"] is False
 
     async with SessionLocal() as session:
-        fila = await session.scalar(
-            select(RecuperacionPassword).where(RecuperacionPassword.token_hash == sha256_hex(token))
-        )
+        fila = await session.get(Usuario, usuario.id_usuario)
         assert fila is not None
-        assert fila.usado is True
+        assert fila.reset_token_usado is True
         acciones = [fila.accion for fila in (await session.scalars(select(Auditoria))).all()]
         assert "RECUPERACION_CONSUMIDA" in acciones
 
@@ -135,9 +147,9 @@ async def test_token_expirado(client, fabrica, buzon) -> None:
 
     async with SessionLocal() as session:
         await session.execute(
-            update(RecuperacionPassword)
-            .where(RecuperacionPassword.token_hash == sha256_hex(token))
-            .values(fecha_expiracion=now_utc() - timedelta(minutes=1))
+            update(Usuario)
+            .where(Usuario.reset_token_hash == sha256_hex(token))
+            .values(reset_token_expiracion=now_utc() - timedelta(minutes=1))
         )
         await session.commit()
 
@@ -145,7 +157,9 @@ async def test_token_expirado(client, fabrica, buzon) -> None:
 
     assert respuesta.status_code == 400
     assert respuesta.json()["code"] == "TOKEN_EXPIRADO"
-    sigue = await client.post("/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD})
+    sigue = await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
+    )
     assert sigue.status_code == 200
 
 
@@ -193,7 +207,7 @@ async def test_password_igual_a_la_anterior(client, fabrica, buzon) -> None:
 
 
 async def test_reenvio_invalida_el_token_anterior(client, fabrica, buzon) -> None:
-    """RN-32: cada solicitud invalida la anterior."""
+    """RN-32: cada solicitud pisa el token anterior."""
     usuario = await _crear_usuario(fabrica, email="renueva@example.com")
     await _solicitar(client, usuario.email, usuario.dni)
     primero = buzon.token(usuario.email, buzon.ASUNTO_RECUPERACION)
@@ -204,7 +218,7 @@ async def test_reenvio_invalida_el_token_anterior(client, fabrica, buzon) -> Non
 
     viejo = await _restablecer(client, primero, NUEVA)
     assert viejo.status_code == 400
-    assert viejo.json()["code"] == "TOKEN_USADO"
+    assert viejo.json()["code"] == "TOKEN_INVALIDO"
 
     nuevo = await _restablecer(client, segundo, NUEVA)
     assert nuevo.status_code == 200

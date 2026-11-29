@@ -3,6 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { fechaHoyBuenosAires } from "@/lib/dates";
 import { refreshDemo, usuarioDemo } from "@/test/fixtures";
 import { renderApp, simularCookieCsrf } from "@/test/render";
 import { server } from "@/test/server";
@@ -105,7 +106,11 @@ describe("ReservarTurnoPage", () => {
     await user.selectOptions(await screen.findByLabelText(/1\. especialidad médica/i), "esp-1");
     await user.selectOptions(await screen.findByLabelText(/2\. profesional/i), "med-1");
     const selectFecha = await screen.findByLabelText(/3\. fecha/i);
-    const primera = (selectFecha as HTMLSelectElement).querySelectorAll("option")[1].value;
+    const opciones = (selectFecha as HTMLSelectElement).querySelectorAll("option");
+    const primera = opciones[1].value;
+    // La reserva web debe ofrecer el día de hoy (el backend descarta slots pasados).
+    expect(primera).toBe(fechaHoyBuenosAires());
+    expect(opciones[1].textContent).toMatch(/hoy/i);
     await user.selectOptions(selectFecha, primera);
 
     expect(await screen.findByRole("button", { name: /10:00/ })).toBeInTheDocument();

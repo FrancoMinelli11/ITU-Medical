@@ -34,4 +34,10 @@ export const handlers = [
     problema(401, "SESION_INVALIDA", "Tu sesión expiró. Iniciá sesión de nuevo."),
   ),
   http.post("*/api/v1/auth/logout", () => new HttpResponse(null, { status: 204 })),
+
+  // Lecturas que disparan los portales al montarse: vacías por defecto para que
+  // cada test declare solo los datos que le importan.
+  http.get("*/api/v1/turnos", () => HttpResponse.json({ total: 0, items: [] })),
+  http.get("*/api/v1/solicitudes-cancelacion", () => HttpResponse.json([])),
+  http.get("*/api/v1/medicos", () => HttpResponse.json({ total: 0, items: [] })),
 ];

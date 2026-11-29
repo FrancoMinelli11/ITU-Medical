@@ -11,7 +11,6 @@ import type {
   RegistroDatos,
   RestablecerDatos,
   Usuario,
-  VerificacionResponse,
 } from "./types";
 
 function cuerpo(datos: unknown): RequestInit {
@@ -31,12 +30,6 @@ export const authApi = {
 
   registro: (datos: RegistroDatos) =>
     apiFetch<PacienteOut>("/auth/registro", cuerpo(datos)),
-
-  verificarEmail: (token: string) =>
-    apiFetch<VerificacionResponse>("/auth/verificar-email", cuerpo({ token })),
-
-  reenviarVerificacion: (email: string) =>
-    apiFetch<MensajeResponse>("/auth/reenviar-verificacion", cuerpo({ email })),
 
   recuperarPassword: (datos: RecuperarDatos) =>
     apiFetch<MensajeResponse>("/auth/recuperar-password", cuerpo(datos)),

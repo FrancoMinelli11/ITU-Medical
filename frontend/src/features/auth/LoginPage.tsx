@@ -31,7 +31,7 @@ export function LoginPage() {
   const enviar = handleSubmit(async (valores) => {
     setError(null);
     try {
-      const datos = await login(valores.dni, valores.password);
+      const datos = await login(valores.identificador, valores.password);
       navigate(datos.debe_cambiar_password ? "/primer-ingreso" : destino, {
         replace: true,
       });
@@ -43,7 +43,7 @@ export function LoginPage() {
   return (
     <AuthLayout
       titulo="Iniciar sesión"
-      descripcion="Ingresá con tu DNI y contraseña."
+      descripcion="Ingresá con tu DNI o correo y contraseña."
       pie={
         <div className="space-y-1">
           <p>
@@ -67,12 +67,11 @@ export function LoginPage() {
         {aviso && <Alerta tipo="exito">{aviso}</Alerta>}
         {error && <Alerta tipo="error">{error}</Alerta>}
         <Campo
-          etiqueta="DNI"
-          inputMode="numeric"
+          etiqueta="DNI o correo"
           autoComplete="username"
-          placeholder="Sin puntos"
-          error={errors.dni?.message}
-          {...register("dni")}
+          placeholder="DNI o correo electrónico"
+          error={errors.identificador?.message}
+          {...register("identificador")}
         />
         <Campo
           etiqueta="Contraseña"

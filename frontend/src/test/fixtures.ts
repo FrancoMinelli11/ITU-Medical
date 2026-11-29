@@ -9,7 +9,6 @@ export function usuarioDemo(cambios: Partial<Usuario> = {}): Usuario {
     nombre: "Ana",
     apellido: "Perez",
     rol: "PACIENTE",
-    email_verificado: true,
     debe_cambiar_password: false,
     ultimo_login: null,
     ...cambios,

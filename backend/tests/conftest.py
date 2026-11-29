@@ -97,19 +97,19 @@ os.environ["ARGON2_TIME_COST"] = "1"
 os.environ["ARGON2_MEMORY_COST"] = "8192"
 os.environ["ARGON2_PARALLELISM"] = "1"
 
-import asyncpg  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from httpx import ASGITransport, AsyncClient  # noqa: E402
-from redis.asyncio import Redis  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+import asyncpg
+from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
+from redis.asyncio import Redis
+from sqlalchemy import text
 
-from alembic import command  # noqa: E402
-from app.core.security import hash_password  # noqa: E402
-from app.db.models.enums import RolUsuario  # noqa: E402
-from app.db.models.paciente import Paciente  # noqa: E402
-from app.db.models.usuario import Usuario  # noqa: E402
-from app.db.session import SessionLocal  # noqa: E402
-from app.main import app  # noqa: E402
+from alembic import command
+from app.core.security import hash_password
+from app.db.models.enums import RolUsuario
+from app.db.models.paciente import Paciente
+from app.db.models.usuario import Usuario
+from app.db.session import SessionLocal
+from app.main import app
 
 BASE_URL = "http://localhost:8000"
 
@@ -164,8 +164,7 @@ def base_migrada() -> Iterator[None]:
 @pytest.fixture
 async def estado_limpio(base_migrada: None) -> AsyncIterator[None]:
     async with SessionLocal() as session:
-        # `CASCADE` limpia paciente, medico, turno, notificacion, auditoria y
-        # los tokens de verificación/recuperación (todas cuelgan de usuario).
+        # `CASCADE` limpia paciente, medico, turno, notificacion y auditoria.
         await session.execute(text("TRUNCATE TABLE usuario, especialidad RESTART IDENTITY CASCADE"))
         await session.commit()
 
@@ -220,7 +219,6 @@ class FabricaUsuarios:
         dni: str | None = None,
         email: str | None = None,
         habilitado: bool = True,
-        email_verificado: bool = True,
         debe_cambiar_password: bool = False,
         nombre: str = "Nombre",
         apellido: str = "Apellido",
@@ -243,7 +241,6 @@ class FabricaUsuarios:
                 nombre=nombre,
                 apellido=apellido,
                 habilitado=habilitado,
-                email_verificado=email_verificado,
                 debe_cambiar_password=debe_cambiar_password,
             )
             session.add(usuario)
@@ -267,9 +264,10 @@ class SesionAuth:
         self.cliente = cliente
         self.access = ""
 
-    async def login(self, dni: str, password: str) -> dict[str, Any]:
+    async def login(self, identificador: str, password: str) -> dict[str, Any]:
         respuesta = await self.cliente.post(
-            "/api/v1/auth/login", json={"dni": dni, "password": password}
+            "/api/v1/auth/login",
+            json={"identificador": identificador, "password": password},
         )
         assert respuesta.status_code == 200, respuesta.text
         datos: dict[str, Any] = respuesta.json()
@@ -302,7 +300,6 @@ class BuzonDeCorreo:
     único lugar donde el token completo existe es el cuerpo del correo.
     """
 
-    ASUNTO_VERIFICACION = "Verificá tu correo para reservar turnos"
     ASUNTO_RECUPERACION = "Restablecer tu contraseña"
 
     def __init__(self) -> None:
@@ -318,9 +315,9 @@ class BuzonDeCorreo:
             if envio["destinatario"] == email and (asunto is None or envio["asunto"] == asunto)
         ]
 
-    def token(self, email: str, asunto: str | None = None) -> str:
-        """Token del último correo (verificación por defecto) enviado a `email`."""
-        envios = self.de(email, asunto or self.ASUNTO_VERIFICACION)
+    def token(self, email: str, asunto: str) -> str:
+        """Token del último correo del asunto indicado enviado a `email`."""
+        envios = self.de(email, asunto)
         assert envios, f"no se envió el correo esperado a {email}"
         encontrado = re.search(r"token=([A-Za-z0-9_\-]+)", envios[-1]["cuerpo"])
         assert encontrado, "el cuerpo del correo no incluye el enlace con token"

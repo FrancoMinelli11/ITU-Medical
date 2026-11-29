@@ -58,8 +58,7 @@ eficiente los turnos de un centro médico.
 - Controlar las inasistencias y cancelaciones reiteradas.
 - Administrar los horarios de atención de los profesionales.
 - Proteger los datos personales y garantizar la integridad de la información.
-- **`[NUEVO]`** Verificar el correo electrónico de los pacientes y permitir la
-  recuperación segura de contraseñas.
+- **`[NUEVO]`** Permitir la recuperación segura de contraseñas.
 - **`[NUEVO]`** Enviar notificaciones por correo ante eventos relevantes del ciclo de
   vida del turno.
 
@@ -68,7 +67,6 @@ eficiente los turnos de un centro médico.
 El sistema incluirá:
 
 - Registro e inicio de sesión de pacientes.
-- **`[CAMBIO]`** Verificación de correo electrónico obligatoria antes de poder reservar.
 - **`[CAMBIO]`** Recuperación de contraseña por correo electrónico.
 - **`[NUEVO]`** Cambio obligatorio de contraseña en el primer ingreso de cuentas
   creadas por recepción.
@@ -113,14 +111,12 @@ del profesional y se gestionará fuera de esta plataforma.
 Podrá:
 
 - Registrarse desde la página web.
-- **`[CAMBIO]`** Verificar su correo electrónico mediante un enlace enviado al
-  registrarse.
-- Iniciar sesión mediante DNI y contraseña.
+- Iniciar sesión mediante DNI o correo electrónico y contraseña.
 - **`[CAMBIO]`** Recuperar su contraseña por correo electrónico.
 - Consultar especialidades y profesionales.
 - Visualizar los horarios disponibles.
-- **`[CAMBIO]`** Reservar turnos (solo si su correo está verificado y no tiene
-  restricción de Usuario rojo vigente).
+- **`[CAMBIO]`** Reservar turnos sin necesidad de verificar el correo electrónico,
+  siempre que no tenga una restricción de Usuario rojo vigente.
 - Consultar sus próximos turnos y su historial de turnos.
 - Cancelar turnos cuando cumplan el plazo establecido.
 - Solicitar una cancelación rápida cuando falten menos de 24 horas, explicando el
@@ -138,7 +134,6 @@ Podrá:
 - Iniciar sesión con sus credenciales.
 - Buscar pacientes mediante su DNI.
 - Registrar pacientes en casos excepcionales.
-- **`[NUEVO]`** Marcar el correo del paciente como verificado al crear la cuenta.
 - Crear turnos en nombre de los pacientes.
 - Consultar y administrar los turnos.
 - Registrar la llegada de los pacientes.
@@ -206,7 +201,7 @@ accesos?*
 - **Respuesta:** "Sí, cada perfil debe ver únicamente lo que le corresponde. Los
   pacientes no pueden ver información de otros, la base de datos debe respaldarse y
   todo debe ser seguro y trazable."
-- **Definimos:** **RF-03**, **RF-19**, **`[NUEVO]` RF-20**, **`[NUEVO]` RF-21**,
+- **Definimos:** **RF-03**, **RF-19**, **`[NUEVO]` RF-21**,
   **RNF-01**, **RNF-03**, **RNF-06** y **RNF-08**.
 
 **Entrevista 2: Médico Generalista (Dr. Roberto Martínez)**
@@ -246,12 +241,11 @@ las ausencias?*
 **Pregunta 6:** *¿Cómo quieren manejar la comunicación con los pacientes y la
 seguridad de las cuentas?*
 
-- **Respuesta:** "Necesitamos que el correo sea obligatorio y único, que se verifique
-  antes de dejar reservar, que el paciente pueda recuperar su contraseña sin llamarnos
-  y que le lleguen mails de confirmación, cancelación y recordatorio. Los envíos no
-  pueden hacer fallar la operación principal: si el SMTP se cae, el turno se reserva
-  igual."
-- **Definimos:** **`[NUEVO]` RF-20**, **RF-21**, **RF-22**, **RF-25**, **RF-27**,
+- **Respuesta:** "Necesitamos que el correo sea obligatorio y único, que el
+  paciente pueda recuperar su contraseña sin llamarnos y que le lleguen mails de
+  confirmación, cancelación y recordatorio. Los envíos no pueden hacer fallar la
+  operación principal: si el SMTP se cae, el turno se reserva igual."
+- **Definimos:** **`[NUEVO]` RF-21**, **RF-22**, **RF-25**, **RF-27**,
   **RN-26** a **RN-38**, **RNF-10** y **RNF-11**.
 
 ## 7. REQUERIMIENTOS FUNCIONALES
@@ -265,15 +259,15 @@ El número de celular será **opcional**.
 El **correo electrónico** deberá ser único a nivel global y se utilizará como medio de
 contacto y para notificaciones.
 
-El DNI deberá ser único y se utilizará como identificador para iniciar sesión.
+El DNI y el correo electrónico deberán ser únicos y podrán utilizarse como
+identificador para iniciar sesión.
 
 El sistema deberá verificar que el DNI y el correo electrónico no se encuentren
 registrados previamente.
 
-Al confirmar el registro, el sistema enviará un correo de verificación y la cuenta
-quedará en estado **no verificada** hasta que el paciente confirme el enlace (ver
-RF-20). Hasta entonces, el paciente podrá iniciar sesión, pero **no podrá reservar
-turnos**.
+Al confirmar el registro, la cuenta quedará habilitada de inmediato: el paciente
+podrá iniciar sesión y reservar turnos sin verificar el correo. El correo se
+utilizará para notificaciones y recuperación de contraseña.
 
 **`CU-01: Registrar un paciente desde la web`**.
 
@@ -289,10 +283,8 @@ paciente, DNI y **correo electrónico obligatorio**. El teléfono es opcional.
 La contraseña inicial será el DNI del paciente, que deberá ser cambiada
 obligatoriamente en el primer ingreso (ver RF-23).
 
-**`[CAMBIO]`** El correo electrónico ingresado por la recepcionista se considerará
-**verificado al momento de la creación de la cuenta**, dado que la recepcionista
-confirma el contacto en forma presencial con el paciente. No se enviará correo de
-verificación para estas cuentas.
+El correo electrónico ingresado por la recepcionista se registra como dato de
+contacto y no requiere verificación posterior.
 
 **`[SUPOSICIÓN]`** Si el paciente no dispone de correo propio y se utiliza el correo
 de un familiar, ese correo igualmente deberá ser único: el familiar deberá emplear un
@@ -302,7 +294,8 @@ alias (por ejemplo, `nombre+paciente1@dominio.com`) o crear una casilla adiciona
 
 ### RF-03. Inicio de sesión y control de roles
 
-El sistema deberá permitir el inicio de sesión mediante DNI y contraseña.
+El sistema deberá permitir el inicio de sesión mediante DNI o correo electrónico y
+contraseña.
 
 Las funcionalidades disponibles dependen del rol asignado a cada usuario: Paciente,
 Recepcionista, Médico o Administrador.
@@ -335,8 +328,9 @@ continúe disponible.
 
 Una vez confirmada la operación, el turno quedará registrado con estado RESERVADO.
 
-**`[CAMBIO]`** El sistema solo permitirá reservar a pacientes cuyo correo electrónico
-esté verificado y que no tengan una restricción vigente de Usuario rojo.
+**`[CAMBIO]`** El sistema permitirá reservar a pacientes registrados aunque no
+hayan verificado el correo, siempre que no tengan una restricción vigente de
+Usuario rojo.
 
 **`[CAMBIO]`** Al confirmar la reserva, el sistema encolará el envío de la notificación
 `CONFIRMACION_TURNO` al correo del paciente (ver RF-22).
@@ -550,30 +544,11 @@ solicitudes rápidas y restricciones de usuarios.
 
 Se deberá identificar quién realizó cada operación y cuándo.
 
-**`[CAMBIO]`** Además, se registrarán: verificación de correo, solicitudes y
-resoluciones de recuperación de contraseña, cambios de contraseña, alta/baja de
-usuarios, bloqueos de agenda, marcado y levantamiento de Usuario rojo, y registro de
-ausencias.
+**`[CAMBIO]`** Además, se registrarán: solicitudes y resoluciones de recuperación
+de contraseña, cambios de contraseña, alta/baja de usuarios, bloqueos de agenda,
+marcado y levantamiento de Usuario rojo, y registro de ausencias.
 
 (**Aplica a todos los casos de uso**).
-
-### `[NUEVO]` RF-20. Verificación de correo electrónico
-
-Al registrarse desde la web, el sistema deberá enviar un correo con un enlace único de
-verificación al correo ingresado.
-
-El enlace contendrá un token de un solo uso, almacenado **hasheado** en la base de
-datos, con expiración de 24 horas.
-
-Al hacer clic, el sistema marcará el correo como verificado y habilitará al paciente
-para reservar turnos.
-
-El sistema deberá ofrecer un mecanismo de reenvío del correo de verificación con límite
-de frecuencia (ver RN-37).
-
-Las cuentas creadas por recepción no requieren verificación de correo (ver RF-02).
-
-**`CU-11: Verificar correo electrónico`**.
 
 ### `[NUEVO]` RF-21. Recuperación de contraseña
 
@@ -585,7 +560,8 @@ El formulario solicitará **correo electrónico y DNI juntos**. La respuesta ser
 de si el par existe o no, para no permitir enumeración de cuentas.
 
 Si el par coincide, el sistema enviará un correo con un enlace de restablecimiento que
-contendrá un token de un solo uso, almacenado hasheado, con expiración de 1 hora.
+contendrá un token de un solo uso, almacenado hasheado en la cuenta del usuario, con
+expiración de 1 hora.
 
 Al hacer clic, el usuario podrá definir una nueva contraseña. La nueva contraseña deberá
 cumplir la política de RN-28.
@@ -599,7 +575,6 @@ cerrada):
 
 | Tipo | Disparador |
 |---|---|
-| `VERIFICACION_EMAIL` | Alta de paciente desde la web |
 | `RECUPERACION_PASSWORD` | Solicitud de recuperación de contraseña |
 | `CONFIRMACION_TURNO` | Confirmación de reserva (web o recepción) |
 | `CANCELACION_TURNO` | Cancelación (habitual, rápida aprobada, rápida rechazada, por bloqueo) |
@@ -677,11 +652,10 @@ deberá:
 
 El sistema deberá aplicar los siguientes límites (ver RN-37):
 
-- Inicio de sesión: máximo 5 intentos fallidos por DNI en 15 minutos; al superarlos, la
-  cuenta quedará bloqueada por 15 minutos.
+- Inicio de sesión: máximo 5 intentos fallidos por cuenta (DNI o correo) en 15
+  minutos; al superarlos, la cuenta quedará bloqueada por 15 minutos.
 - Inicio de sesión: máximo 20 intentos fallidos por IP en 15 minutos.
 - Recuperación de contraseña: máximo 3 solicitudes por correo en 1 hora.
-- Reenvío de verificación de correo: máximo 3 solicitudes por correo en 1 hora.
 - Reservas: máximo 10 reservas por paciente en 1 hora.
 
 Alcanzados los límites, el sistema responderá con código 429 y un mensaje que no
@@ -695,7 +669,7 @@ Las contraseñas deberán almacenarse mediante mecanismos seguros (argon2id o bc
 sistema deberá verificar los permisos de cada usuario antes de permitir el acceso a las
 funcionalidades.
 
-**`[CAMBIO]`** Los tokens de verificación de correo y de recuperación de contraseña se
+**`[CAMBIO]`** Los tokens de recuperación de contraseña se
 almacenarán **hasheados**. La autenticación se realizará con JWT de corta duración en
 cookie `httpOnly` con `SameSite=Lax` y token CSRF adicional para métodos no
 idempotentes.
@@ -778,9 +752,9 @@ registrado como texto y no como número.
 **RN-02. `[CAMBIO]` Datos de contacto:** cada paciente deberá registrar un **correo
 electrónico obligatorio y único a nivel global**. El número de celular será opcional.
 
-**RN-03. Credenciales:** los pacientes iniciarán sesión mediante DNI y contraseña. En
-los registros excepcionales realizados por recepción, la contraseña inicial será el DNI
-del paciente y deberá cambiarse en el primer ingreso.
+**RN-03. Credenciales:** los usuarios iniciarán sesión mediante DNI o correo
+electrónico y contraseña. En los registros excepcionales realizados por recepción, la
+contraseña inicial será el DNI del paciente y deberá cambiarse en el primer ingreso.
 
 **RN-04. Identificación de usuarios:** cada usuario tendrá un identificador único y un
 rol asignado.
@@ -859,12 +833,6 @@ deberán resolverse antes de confirmar el cambio (ver RF-26).
 Todo paciente deberá tener un correo electrónico único a nivel global. El correo es
 obligatorio incluso en cuentas creadas por recepción. El teléfono es opcional.
 
-### `[NUEVO]` RN-27. Verificación de correo
-
-Los pacientes registrados desde la web deberán verificar su correo electrónico antes de
-poder reservar turnos. Las cuentas creadas por recepción se consideran verificadas al
-momento de su creación.
-
 ### `[NUEVO]` RN-28. Política de contraseñas
 
 Las contraseñas deberán tener al menos 10 caracteres y contener al menos una letra y un
@@ -879,11 +847,10 @@ sesión antes de acceder a cualquier otra funcionalidad.
 
 El DNI se almacenará como texto, admitirá entre 7 y 8 dígitos numéricos y será único.
 
-### `[NUEVO]` RN-31. Tokens de verificación y recuperación
+### `[NUEVO]` RN-31. Token de recuperación
 
-Los tokens de verificación de correo y de recuperación de contraseña serán de un solo
-uso, se almacenarán hasheados en la base de datos y tendrán expiración (24 horas para
-verificación, 1 hora para recuperación).
+El token de recuperación de contraseña será de un solo uso, se almacenará hasheado en
+la cuenta del usuario y tendrá expiración de 1 hora.
 
 ### `[NUEVO]` RN-32. Idempotencia de notificaciones
 
@@ -891,7 +858,6 @@ El sistema no deberá enviar dos veces la misma notificación para el mismo even
 
 - `CONFIRMACION_TURNO` y `RECORDATORIO_24H`: únicos por turno.
 - `CANCELACION_TURNO`: única por (turno, subtipo).
-- `VERIFICACION_EMAIL`: se puede reenviar, pero cada envío invalida el token anterior.
 - `RECUPERACION_PASSWORD`: se puede solicitar varias veces, cada solicitud invalida la
   anterior.
 
@@ -919,10 +885,9 @@ restricción vigente (`RESTRICCION_USUARIO.activa = TRUE` y `fecha_fin > ahora`)
 
 Se aplicarán los siguientes límites:
 
-- Login por DNI: 5 intentos fallidos en 15 minutos → bloqueo 15 minutos.
+- Login por cuenta (DNI o correo): 5 intentos fallidos en 15 minutos → bloqueo 15 minutos.
 - Login por IP: 20 intentos fallidos en 15 minutos → bloqueo 15 minutos.
 - Recuperación de contraseña: 3 solicitudes por correo en 1 hora.
-- Reenvío de verificación: 3 solicitudes por correo en 1 hora.
 - Reservas: 10 por paciente en 1 hora.
 
 Superados los límites, se responderá con código 429 sin revelar información sensible.
@@ -971,17 +936,14 @@ Cualquier otro cambio deberá rechazarse con error de transición inválida.
 3. Completa sus datos personales.
 4. Ingresa su DNI, una contraseña y su correo electrónico.
 5. El sistema verifica que el DNI y el correo no estén registrados.
-6. El sistema crea la cuenta en estado **no verificado**.
-7. El sistema envía un correo con un enlace de verificación.
-8. El paciente hace clic en el enlace y su correo queda verificado.
-9. A partir de ese momento, podrá reservar turnos.
+6. El sistema crea la cuenta y la deja habilitada para reservar turnos.
 
 **Registro desde recepción:**
 
 1. El paciente solicita ayuda para registrarse.
 2. La recepcionista solicita sus datos personales, DNI y correo electrónico.
-3. El sistema crea la cuenta con el correo marcado como **verificado** y el DNI como
-   contraseña inicial.
+3. El sistema crea la cuenta con el correo registrado y el DNI como contraseña
+   inicial.
 4. El paciente deberá cambiar la contraseña en el primer ingreso.
 
 ### 11.2. Reserva de turnos
@@ -1078,14 +1040,6 @@ seleccionar otro.
 6. El médico podrá consultar esa información posteriormente para organizar su
    seguimiento y trasladarla a la historia clínica externa.
 
-### `[NUEVO]` 11.10. Verificación de correo electrónico
-
-1. El paciente se registra desde la web.
-2. El sistema genera un token, lo guarda hasheado y envía el correo.
-3. El paciente hace clic en el enlace del correo.
-4. El sistema valida el token (existencia, no expirado, no usado).
-5. El correo se marca como verificado y el token se invalida.
-
 ### `[NUEVO]` 11.11. Recuperación de contraseña
 
 1. El usuario ingresa su correo y DNI en el formulario.
@@ -1108,25 +1062,6 @@ seleccionar otro.
 
 (Los casos CU-01 a CU-10 conservan la redacción original, con los cambios indicados en
 RF-01, RF-02, RF-05, RF-08, RF-09, RF-10, RF-16, RF-17 y RF-18).
-
-### `[NUEVO]` CU-11. Verificar correo electrónico
-
-**Actor principal:** Paciente.
-
-**Precondición:** el paciente se registró desde la web y no verificó aún su correo.
-
-**Flujo principal:**
-
-1. El paciente recibe el correo con el enlace de verificación.
-2. Hace clic en el enlace.
-3. El sistema valida el token.
-4. Marca el correo como verificado.
-5. Informa el éxito y permite reservar turnos.
-
-**Flujos alternativos:**
-
-- Token inexistente, expirado o ya usado: se informa el error y se ofrece reenvío.
-- Reenvío: se aplica rate limit (RN-37).
 
 ### `[NUEVO]` CU-12. Recuperar contraseña
 
@@ -1199,9 +1134,13 @@ EN_ESPERA.
 
 Sin cambios respecto del original, **agregando**:
 
-- `email_verificado` (BOOLEAN, default FALSE).
 - `debe_cambiar_password` (BOOLEAN, default FALSE). `[NUEVO]` para cuentas creadas por
   recepción.
+- `reset_token_hash` (`VARCHAR(128)`, `UNIQUE`, NULL).
+- `reset_token_expiracion` (`TIMESTAMPTZ`, NULL).
+- `reset_token_usado` (BOOLEAN, default FALSE).
+
+Se elimina `email_verificado`: la reserva ya no depende de verificar el correo.
 
 ### 13.2. PACIENTE **`[CAMBIO]`**
 
@@ -1272,32 +1211,24 @@ Sin cambios. Es la **única** fuente del estado «Usuario rojo».
 
 Sin cambios.
 
-### `[NUEVO]` 13.12. VERIFICACION_EMAIL
+### `[NUEVO]` 13.12. Recuperación de contraseña en USUARIO
 
-- `id_verificacion`: PK.
-- `id_usuario`: FK hacia USUARIO.
-- `token_hash`: `VARCHAR`, único.
-- `fecha_creacion`: `TIMESTAMPTZ`.
-- `fecha_expiracion`: `TIMESTAMPTZ`.
-- `usado`: BOOLEAN, default FALSE.
+El token de recuperación no usa tabla auxiliar. Se almacena en `USUARIO`:
 
-### `[NUEVO]` 13.13. RECUPERACION_PASSWORD
+- `reset_token_hash`: `VARCHAR(128)`, `UNIQUE`, NULL.
+- `reset_token_expiracion`: `TIMESTAMPTZ`, NULL.
+- `reset_token_usado`: BOOLEAN, default FALSE.
 
-- `id_recuperacion`: PK.
-- `id_usuario`: FK hacia USUARIO.
-- `token_hash`: `VARCHAR`, único.
-- `fecha_creacion`: `TIMESTAMPTZ`.
-- `fecha_expiracion`: `TIMESTAMPTZ`.
-- `usado`: BOOLEAN, default FALSE.
+Cada solicitud pisa el hash y la expiración anteriores: solo hay un token vigente por
+usuario. El token anterior deja de ser válido.
 
-### `[NUEVO]` 13.14. NOTIFICACION
+### `[NUEVO]` 13.13. NOTIFICACION
 
 - `id_notificacion`: PK.
 - `id_usuario_destinatario`: FK hacia USUARIO, NULL (algunas notificaciones podrían ser
   sin destinatario registrado, aunque en el alcance actual siempre hay destinatario).
-- `tipo`: `VERIFICACION_EMAIL | RECUPERACION_PASSWORD | CONFIRMACION_TURNO |
-  CANCELACION_TURNO | TURNO_AFECTADO_POR_AGENDA | RESTRICCION_USUARIO_ROJO |
-  RECORDATORIO_24H`.
+- `tipo`: `RECUPERACION_PASSWORD | CONFIRMACION_TURNO | CANCELACION_TURNO |
+  TURNO_AFECTADO_POR_AGENDA | RESTRICCION_USUARIO_ROJO | RECORDATORIO_24H`.
 - `id_turno`: FK hacia TURNO, NULL.
 - `id_solicitud`: FK hacia SOLICITUD_CANCELACION, NULL.
 - `subtipo`: `VARCHAR NULL` (para `CANCELACION_TURNO`: `HABITUAL | RAPIDA_APROBADA |
@@ -1318,10 +1249,6 @@ Restricciones (idempotencia, RN-32):
 
 (Las relaciones originales se mantienen. Se agregan:)
 
-- **USUARIO — VERIFICACION_EMAIL:** un usuario puede tener varias verificaciones
-  emitidas a lo largo del tiempo; cada verificación pertenece a un usuario. Solo una
-  puede estar vigente (no usada, no expirada) a la vez.
-- **USUARIO — RECUPERACION_PASSWORD:** análoga a la anterior.
 - **USUARIO — NOTIFICACION:** un usuario puede recibir muchas notificaciones; cada
   notificación tiene un destinatario.
 - **TURNO — NOTIFICACION:** un turno puede generar varias notificaciones.
@@ -1331,13 +1258,14 @@ Restricciones (idempotencia, RN-32):
 ## 15. DECISIONES DEFINIDAS DEL PROYECTO
 
 1. **Registro de pacientes:** autoregistro web con DNI, contraseña y **correo
-   electrónico obligatorio**. Verificación de correo antes de poder reservar.
-2. **Registro desde recepción:** recepción crea la cuenta con DNI, correo
-   (considerado verificado) y contraseña inicial = DNI. Cambio obligatorio en el primer
-   ingreso.
-3. **Identificación:** DNI + contraseña. DNI como texto, 7-8 dígitos, único.
-4. **Creación de turnos:** pacientes desde la web (con correo verificado y sin
-   restricción) y recepción en nombre de los pacientes.
+   electrónico obligatorio**. La cuenta queda habilitada para reservar sin verificar
+   el correo.
+2. **Registro desde recepción:** recepción crea la cuenta con DNI, correo y contraseña
+   inicial = DNI. Cambio obligatorio en el primer ingreso.
+3. **Identificación:** DNI o correo electrónico + contraseña. Ambos son únicos; el DNI
+   se almacena como texto de 7-8 dígitos.
+4. **Creación de turnos:** pacientes desde la web (sin restricción de Usuario rojo) y
+   recepción en nombre de los pacientes.
 5. **Cancelación habitual:** a ≥ 24 hs del turno.
 6. **Cancelación rápida del paciente:** a < 24 hs, con motivo obligatorio, resuelta por
    recepción.
@@ -1355,11 +1283,14 @@ Restricciones (idempotencia, RN-32):
 14. **Restricción temporal:** 1 mes.
 15. **Historia clínica:** fuera del alcance.
 16. **Notificaciones:** lista cerrada, asíncronas, idempotentes, con reintentos.
-17. **Verificación y recuperación:** tokens de un solo uso, hasheados, con expiración.
+17. **Recuperación:** token de un solo uso, hasheado en `USUARIO`, con expiración de
+    1 hora.
 18. **Seguridad:** argon2id, JWT en cookie `httpOnly` + CSRF, rate limiting.
 19. **Zona horaria:** UTC en base, `America/Argentina/Buenos_Aires` en reglas.
 20. **Turnos afectados por agenda:** se cancelan con motivo y notificación, y luego se
     confirma el cambio de agenda.
+21. **Reserva web:** no requiere verificar el correo. El correo es obligatorio y único
+    para notificaciones y recuperación; el teléfono es opcional.
 
 ## 16. METODOLOGÍA DE DESARROLLO
 
@@ -1417,10 +1348,10 @@ permita completar el registro sin correo electrónico y que rechace un correo ya
 registrado.
 
 **P-04. Registro desde recepción:** verificar que recepción pueda crear una cuenta, que
-la contraseña inicial sea el DNI y que el correo quede marcado como verificado.
+la contraseña inicial sea el DNI y que el correo quede registrado como dato de contacto.
 
-**P-05. Inicio de sesión:** comprobar que los usuarios puedan ingresar con sus
-credenciales correctas.
+**P-05. Inicio de sesión:** comprobar que los usuarios puedan ingresar con su DNI o
+correo electrónico y contraseña.
 
 **P-06. Contraseña incorrecta:** comprobar que el sistema rechace una contraseña
 incorrecta.
@@ -1428,8 +1359,8 @@ incorrecta.
 **P-07. Cuenta deshabilitada:** comprobar que una cuenta deshabilitada no pueda iniciar
 sesión.
 
-**P-08. Reserva disponible:** verificar que un paciente con correo verificado pueda
-reservar un horario disponible.
+**P-08. Reserva disponible:** verificar que un paciente registrado pueda reservar un
+horario disponible, sin exigir verificación de correo.
 
 **P-09. Reserva duplicada:** comprobar que el sistema impida reservar un horario ya
 ocupado por otro paciente para el mismo médico.
@@ -1501,8 +1432,8 @@ responsable, la fecha y la hora.
 **P-31. Correo duplicado:** intentar registrar un paciente con un correo ya existente →
 409, sin crear cuenta.
 
-**P-32. Reserva sin correo verificado:** paciente registrado por web pero sin verificar
-intenta reservar → 403.
+**P-32. Reserva sin verificación:** paciente registrado desde la web reserva un horario
+disponible sin ningún paso de verificación → 201.
 
 **P-33. Primer login de cuenta de recepción:** verificar que se exige cambiar la
 contraseña antes de cualquier otra operación.
@@ -1527,9 +1458,6 @@ turno → una sola notificación `RECORDATORIO_24H`.
 existentes → 409 con lista; tras cancelarlos con motivo `BLOQUEO_AGENDA` → se envían las
 notificaciones `TURNO_AFECTADO_POR_AGENDA` y se confirma el bloqueo.
 
-**P-41. Verificación de correo:** registro web → correo de verificación generado y
-encolado; clic en enlace → correo verificado; reenvío con token anterior → falla.
-
 **P-42. Idempotencia de confirmación:** ante reintento de la operación de reserva (por
 timeout del cliente), no se duplica la notificación `CONFIRMACION_TURNO`.
 
@@ -1553,9 +1481,9 @@ organizar la llegada de los pacientes, controlar las cancelaciones e inasistenci
 facilitar el seguimiento de los pacientes mediante anotaciones realizadas por los
 médicos.
 
-**`[NUEVO]`** Además, contará con verificación de correo, recuperación de contraseña,
-notificaciones automáticas ante eventos del ciclo de vida del turno, control de
-solapamientos por paciente y trazabilidad completa de las operaciones críticas.
+**`[NUEVO]`** Además, contará con reserva sin verificación de correo, recuperación de
+contraseña, notificaciones automáticas ante eventos del ciclo de vida del turno, control
+de solapamientos por paciente y trazabilidad completa de las operaciones críticas.
 
 De esta manera, se busca mejorar la organización general del centro médico, mantener la
 información ordenada y brindar una herramienta sencilla, segura y eficiente para la

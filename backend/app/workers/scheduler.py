@@ -26,9 +26,15 @@ async def recordatorios(ctx: dict[str, object]) -> int:
 
 
 class WorkerSettings:
-    """Configuración del worker de cron para tareas programadas."""
+    """Configuración del worker de cron para tareas programadas.
+
+    Usa una cola propia para no competir por los jobs de correo con el worker
+    principal: ARQ consume cualquier job de su cola y, si la función no está
+    registrada, el job falla con "function not found".
+    """
 
     functions = [recordatorios, ping]
+    queue_name = "arq:queue:scheduler"
     redis_settings = RedisSettings.from_dsn(settings.arq_redis_url)
     cron_jobs = [
         # Ejecución cada 15 minutos para detectar turnos en la ventana de 24 hs

@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     solicitudes_cancelacion,
     system,
     turnos,
+    usuarios,
 )
 from app.core.csrf import verificar_csrf
 
@@ -31,3 +32,4 @@ api_router.include_router(
 api_router.include_router(recepcion.router, prefix="/recepcion", tags=["recepcion"])
 api_router.include_router(notas.router, prefix="/notas", tags=["notas"])
 api_router.include_router(restricciones.router, prefix="/restricciones", tags=["restricciones"])
+api_router.include_router(usuarios.router, prefix="/usuarios", tags=["usuarios"])

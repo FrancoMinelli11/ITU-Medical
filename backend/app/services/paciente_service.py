@@ -11,13 +11,12 @@ from starlette.requests import Request
 from app.core.exceptions import ApiError
 from app.core.security import hash_password
 from app.db.models.enums import RolUsuario
-from app.db.models.notificacion import Notificacion
 from app.db.models.paciente import Paciente
 from app.db.models.usuario import Usuario
 from app.schemas.auth import RegistroRequest
 from app.schemas.common import Pagina
 from app.schemas.paciente import PacienteCreate, PacienteOut, PacienteUpdate
-from app.services import auditoria_service, verificacion_service
+from app.services import auditoria_service
 from app.services.auditoria_service import Accion
 
 DNI_DUPLICADO = (
@@ -44,7 +43,6 @@ def _salida(paciente: Paciente, usuario: Usuario) -> PacienteOut:
         apellido=usuario.apellido,
         telefono=paciente.telefono,
         fecha_nacimiento=paciente.fecha_nacimiento,
-        email_verificado=usuario.email_verificado,
         habilitado=usuario.habilitado,
         debe_cambiar_password=usuario.debe_cambiar_password,
         fecha_creacion=paciente.fecha_creacion,
@@ -69,12 +67,12 @@ async def _verificar_unicidad(
 
 async def registrar_web(
     session: AsyncSession, *, payload: RegistroRequest, request: Request
-) -> tuple[PacienteOut, Notificacion, str, str]:
-    """RF-01: cuenta sin verificar + correo de verificación.
+) -> PacienteOut:
+    """RF-01: alta web de paciente.
 
-    Devuelve el paciente, la notificación pendiente y el asunto/cuerpo a
-    encolar. La transacción queda confirmada acá: el encolado es *best effort*
-    (RNF-11).
+    El correo es obligatorio y único, pero no se envía correo de verificación ni
+    se bloquea la reserva: el paciente puede usarlo para recuperar su contraseña
+    y recibir notificaciones.
     """
     await _verificar_unicidad(session, dni=payload.dni, email=payload.email)
 
@@ -85,7 +83,6 @@ async def registrar_web(
         rol=RolUsuario.PACIENTE,
         nombre=payload.nombre,
         apellido=payload.apellido,
-        email_verificado=False,
         debe_cambiar_password=False,
     )
     session.add(usuario)
@@ -98,9 +95,6 @@ async def registrar_web(
     session.add(paciente)
     await session.flush()
 
-    notificacion, asunto, cuerpo = await verificacion_service.emitir(
-        session, usuario=usuario, request=request
-    )
     await auditoria_service.registrar(
         session,
         accion=Accion.ALTA_PACIENTE_WEB,
@@ -110,13 +104,13 @@ async def registrar_web(
         commit=False,
     )
     await session.commit()
-    return _salida(paciente, usuario), notificacion, asunto, cuerpo
+    return _salida(paciente, usuario)
 
 
 async def crear_desde_recepcion(
     session: AsyncSession, *, payload: PacienteCreate, request: Request
 ) -> PacienteOut:
-    """RF-02: la contraseña inicial es el DNI y el correo queda verificado."""
+    """RF-02: la contraseña inicial es el DNI y se exige cambiarla al ingresar."""
     await _verificar_unicidad(session, dni=payload.dni, email=payload.email)
 
     usuario = Usuario(
@@ -126,7 +120,6 @@ async def crear_desde_recepcion(
         rol=RolUsuario.PACIENTE,
         nombre=payload.nombre,
         apellido=payload.apellido,
-        email_verificado=True,
         debe_cambiar_password=True,
     )
     session.add(usuario)

@@ -6,6 +6,7 @@ import type {
   TurnoResponse,
   TurnosListResponse,
 } from "@/features/turnos/types";
+import { fechaHoyBuenosAires } from "@/lib/dates";
 
 export type PacienteItem = components["schemas"]["PacienteOut"];
 export type PacientesListResponse = components["schemas"]["Pagina_PacienteOut_"];
@@ -54,6 +55,18 @@ export const recepcionApi = {
       params.set("fecha_desde", fecha);
       params.set("fecha_hasta", fecha);
     }
+    return clienteApi.get<TurnosListResponse>(`/turnos?${params.toString()}`);
+  },
+
+  /** Turnos en estado RESERVADO para el día de hoy (hora de Buenos Aires). */
+  async listarTurnosReservadosDelDia(fecha?: string): Promise<TurnosListResponse> {
+    const dia = fecha ?? fechaHoyBuenosAires();
+    const params = new URLSearchParams({
+      estado: "RESERVADO",
+      fecha_desde: dia,
+      fecha_hasta: dia,
+      tamano_pagina: "100",
+    });
     return clienteApi.get<TurnosListResponse>(`/turnos?${params.toString()}`);
   },
 

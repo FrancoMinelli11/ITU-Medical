@@ -9,5 +9,11 @@ select = ["E", "F", "I", "UP", "B"]
 [lint.isort]
 known-first-party = ["app"]
 
+[lint.per-file-ignores]
+# Estos dos archivos configuran variables de entorno y `sys.path` antes de
+# importar `app`/`scripts`: los imports no pueden ir al tope del archivo.
+"backend/tests/conftest.py" = ["E402"]
+"backend/tests/integration/test_migration.py" = ["E402"]
+
 [format]
 quote-style = "double"

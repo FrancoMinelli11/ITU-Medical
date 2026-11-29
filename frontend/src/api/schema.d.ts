@@ -66,49 +66,12 @@ export interface paths {
         put?: never;
         /**
          * Registro web de paciente
-         * @description RF-01: crea la cuenta sin verificar y encola el correo de verificación.
+         * @description RF-01: crea la cuenta y el perfil del paciente.
          *
-         *     El paciente puede iniciar sesión de inmediato, pero no reservar turnos hasta
-         *     confirmar el enlace (RN-27).
+         *     El correo es obligatorio y único, pero no se verifica: el paciente puede
+         *     iniciar sesión y reservar turnos de inmediato.
          */
         post: operations["registro_api_v1_auth_registro_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/verificar-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirmar el correo desde el enlace del correo */
-        post: operations["verificar_email_api_v1_auth_verificar_email_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/reenviar-verificacion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reenviar el correo de verificación
-         * @description Respuesta genérica siempre: no confirma si el correo existe o ya está verificado.
-         */
-        post: operations["reenviar_verificacion_api_v1_auth_reenviar_verificacion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -796,6 +759,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar cuentas (Administrador) */
+        get: operations["listar_api_v1_usuarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios/{id_usuario}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Habilitar o deshabilitar una cuenta (Administrador)
+         * @description Deshabilitar corta el acceso en el siguiente request y revoca el refresh.
+         */
+        patch: operations["actualizar_api_v1_usuarios__id_usuario__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1048,11 +1048,14 @@ export interface components {
         };
         /**
          * LoginRequest
-         * @description El DNI va como texto siempre (RN-30): nunca `int`, perdería ceros.
+         * @description Identificador único: DNI (texto) o correo electrónico.
+         *
+         *     El DNI viaja como texto (RN-30) para no perder ceros. El correo se normaliza
+         *     a minúsculas y se valida con un formato básico que admite dominios internos.
          */
         LoginRequest: {
-            /** Dni */
-            dni: string;
+            /** Identificador */
+            identificador: string;
             /** Password */
             password: string;
         };
@@ -1075,10 +1078,7 @@ export interface components {
         MedicoCreate: {
             /** Dni */
             dni: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Nombre */
             nombre: string;
@@ -1220,15 +1220,12 @@ export interface components {
          * @description Alta desde recepción (RF-02).
          *
          *     No lleva contraseña: la inicial es el DNI literal y se exige cambiarla en el
-         *     primer ingreso (RN-29). El correo se considera verificado al crearse.
+         *     primer ingreso (RN-29).
          */
         PacienteCreate: {
             /** Dni */
             dni: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Nombre */
             nombre: string;
@@ -1263,8 +1260,6 @@ export interface components {
             telefono?: string | null;
             /** Fecha Nacimiento */
             fecha_nacimiento?: string | null;
-            /** Email Verificado */
-            email_verificado: boolean;
             /** Habilitado */
             habilitado: boolean;
             /** Debe Cambiar Password */
@@ -1314,6 +1309,19 @@ export interface components {
             /** Pages */
             pages: number;
         };
+        /** Pagina[UsuarioAdminOut] */
+        Pagina_UsuarioAdminOut_: {
+            /** Items */
+            items: components["schemas"]["UsuarioAdminOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Pages */
+            pages: number;
+        };
         /**
          * PrimerIngresoRequest
          * @description CU-13: la sesión ya está autenticada con la contraseña temporal.
@@ -1327,21 +1335,10 @@ export interface components {
          * @description RF-21: el par correo + DNI se pide junto (respuesta genérica siempre).
          */
         RecuperarPasswordRequest: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Dni */
             dni: string;
-        };
-        /** ReenviarVerificacionRequest */
-        ReenviarVerificacionRequest: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
         };
         /** RefreshResponse */
         RefreshResponse: {
@@ -1363,10 +1360,7 @@ export interface components {
         RegistroRequest: {
             /** Dni */
             dni: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Password */
             password: string;
@@ -1680,6 +1674,37 @@ export interface components {
             /** Tamano Pagina */
             tamano_pagina: number;
         };
+        /**
+         * UsuarioAdminOut
+         * @description Vista de administración: incluye estado y rol, nunca el hash.
+         */
+        UsuarioAdminOut: {
+            /**
+             * Id Usuario
+             * Format: uuid
+             */
+            id_usuario: string;
+            /** Dni */
+            dni: string;
+            /** Email */
+            email: string;
+            /** Nombre */
+            nombre: string;
+            /** Apellido */
+            apellido: string;
+            rol: components["schemas"]["RolUsuario"];
+            /** Habilitado */
+            habilitado: boolean;
+            /** Debe Cambiar Password */
+            debe_cambiar_password: boolean;
+            /**
+             * Fecha Creacion
+             * Format: date-time
+             */
+            fecha_creacion: string;
+            /** Ultimo Login */
+            ultimo_login: string | null;
+        };
         /** UsuarioOut */
         UsuarioOut: {
             /**
@@ -1696,8 +1721,6 @@ export interface components {
             /** Apellido */
             apellido: string;
             rol: components["schemas"]["RolUsuario"];
-            /** Email Verificado */
-            email_verificado: boolean;
             /** Debe Cambiar Password */
             debe_cambiar_password: boolean;
             /** Ultimo Login */
@@ -1706,6 +1729,17 @@ export interface components {
             telefono?: string | null;
             /** Fecha Nacimiento */
             fecha_nacimiento?: string | null;
+        };
+        /**
+         * UsuarioUpdate
+         * @description Único campo mutable desde la administración: habilitar o deshabilitar.
+         *
+         *     No se permite borrar cuentas: los turnos y la auditoría las referencian
+         *     (`ondelete` por defecto) y la baja lógica preserva la trazabilidad.
+         */
+        UsuarioUpdate: {
+            /** Habilitado */
+            habilitado: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1719,18 +1753,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** VerificacionResponse */
-        VerificacionResponse: {
-            /** Email Verificado */
-            email_verificado: boolean;
-            /** Mensaje */
-            mensaje: string;
-        };
-        /** VerificarEmailRequest */
-        VerificarEmailRequest: {
-            /** Token */
-            token: string;
         };
     };
     responses: never;
@@ -1823,72 +1845,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PacienteOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verificar_email_api_v1_auth_verificar_email_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerificarEmailRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VerificacionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reenviar_verificacion_api_v1_auth_reenviar_verificacion_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReenviarVerificacionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MensajeResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3442,6 +3398,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestriccionEstadoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_v1_usuarios_get: {
+        parameters: {
+            query?: {
+                /** @description DNI, nombre, apellido o correo */
+                q?: string | null;
+                /** @description Filtrar por rol */
+                rol?: components["schemas"]["RolUsuario"] | null;
+                /** @description Filtrar por cuentas habilitadas o deshabilitadas */
+                habilitado?: boolean | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pagina_UsuarioAdminOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actualizar_api_v1_usuarios__id_usuario__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_usuario: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsuarioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdminOut"];
                 };
             };
             /** @description Validation Error */

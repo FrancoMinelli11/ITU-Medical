@@ -7,7 +7,7 @@ import { problema } from "@/test/handlers";
 import { renderApp } from "@/test/render";
 import { server } from "@/test/server";
 
-const PENDIENTE = usuarioDemo({ debe_cambiar_password: true, email_verificado: false });
+const PENDIENTE = usuarioDemo({ debe_cambiar_password: true });
 
 function sesionCon(usuario = PENDIENTE) {
   server.use(

@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.core import security
 from app.db.models.auditoria import Auditoria
+from app.db.models.enums import RolUsuario
 from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
 
@@ -17,7 +18,7 @@ async def test_login_ok(client, fabrica) -> None:
     usuario = await fabrica.crear(password=PASSWORD)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
     )
 
     assert respuesta.status_code == 200
@@ -28,7 +29,7 @@ async def test_login_ok(client, fabrica) -> None:
     assert datos["usuario"]["dni"] == usuario.dni
     assert datos["usuario"]["email"] == usuario.email
     assert datos["usuario"]["rol"] == "PACIENTE"
-    assert datos["usuario"]["email_verificado"] is True
+    assert "email_verificado" not in datos["usuario"]
     assert datos["debe_cambiar_password"] is False
     assert "password_hash" not in datos["usuario"]
 
@@ -38,10 +39,49 @@ async def test_login_ok(client, fabrica) -> None:
     assert "refresh_token" not in datos
 
 
+async def test_login_con_email_ok(client, fabrica) -> None:
+    usuario = await fabrica.crear(password=PASSWORD)
+
+    respuesta = await client.post(
+        "/api/v1/auth/login",
+        json={"identificador": usuario.email.upper(), "password": PASSWORD},
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["usuario"]["dni"] == usuario.dni
+
+
+async def test_login_con_email_de_staff_ok(client, fabrica) -> None:
+    usuario = await fabrica.crear(rol=RolUsuario.MEDICO, password=PASSWORD)
+
+    respuesta = await client.post(
+        "/api/v1/auth/login",
+        json={"identificador": usuario.email, "password": PASSWORD},
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["usuario"]["rol"] == "MEDICO"
+
+
+async def test_login_con_email_de_dominio_interno(client, fabrica) -> None:
+    """El seed usa `turnos.local`; el login no debe exigir dominios públicos."""
+    usuario = await fabrica.crear(email="medico.interno@turnos.local", password=PASSWORD)
+
+    respuesta = await client.post(
+        "/api/v1/auth/login",
+        json={"identificador": usuario.email, "password": PASSWORD},
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["usuario"]["email"] == usuario.email
+
+
 async def test_login_actualiza_ultimo_login(client, fabrica) -> None:
     usuario = await fabrica.crear(password=PASSWORD)
 
-    await client.post("/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD})
+    await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
+    )
 
     async with SessionLocal() as session:
         fila = await session.get(Usuario, usuario.id_usuario)
@@ -50,11 +90,12 @@ async def test_login_actualiza_ultimo_login(client, fabrica) -> None:
 
 
 async def test_password_incorrecta(client, fabrica) -> None:
-    """P-06: misma respuesta que un DNI inexistente, sin filtrar la causa."""
+    """P-06: misma respuesta que un identificador inexistente, sin filtrar la causa."""
     usuario = await fabrica.crear(password=PASSWORD)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": "OtraPassword1!"}
+        "/api/v1/auth/login",
+        json={"identificador": usuario.dni, "password": "OtraPassword1!"},
     )
 
     assert respuesta.status_code == 401
@@ -66,11 +107,11 @@ async def test_password_incorrecta(client, fabrica) -> None:
     }
 
 
-async def test_login_dni_inexistente(client, fabrica) -> None:
+async def test_login_identificador_inexistente(client, fabrica) -> None:
     await fabrica.crear(password=PASSWORD)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": "29999999", "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": "29999999", "password": PASSWORD}
     )
 
     assert respuesta.status_code == 401
@@ -82,7 +123,7 @@ async def test_cuenta_deshabilitada(client, fabrica) -> None:
     usuario = await fabrica.crear(password=PASSWORD, habilitado=False)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": usuario.dni, "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
     )
 
     assert respuesta.status_code == 401
@@ -97,7 +138,7 @@ async def test_cuenta_deshabilitada(client, fabrica) -> None:
 
 
 async def test_login_inexistente_tambien_ejecuta_argon2(client, fabrica, monkeypatch) -> None:
-    """C1: el camino "DNI inexistente" verifica contra el hash dummy.
+    """C1: el camino "identificador inexistente" verifica contra el hash dummy.
 
     Se espía `verify_password` en lugar de medir tiempos: un assert de reloj es
     la receta para un test flaky en CI.
@@ -113,32 +154,43 @@ async def test_login_inexistente_tambien_ejecuta_argon2(client, fabrica, monkeyp
     monkeypatch.setattr(security, "verify_password", espia)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": "29999999", "password": PASSWORD}
+        "/api/v1/auth/login", json={"identificador": "29999999", "password": PASSWORD}
     )
 
     assert respuesta.status_code == 401
     assert hashes == [security.DUMMY_PASSWORD_HASH]
 
 
-async def test_login_con_espacios_alrededor_del_dni(client, fabrica) -> None:
+async def test_login_con_espacios_alrededor_del_identificador(client, fabrica) -> None:
     usuario = await fabrica.crear(password=PASSWORD)
 
     respuesta = await client.post(
-        "/api/v1/auth/login", json={"dni": f" {usuario.dni} ", "password": PASSWORD}
+        "/api/v1/auth/login",
+        json={"identificador": f" {usuario.dni} ", "password": PASSWORD},
     )
 
     assert respuesta.status_code == 200
 
 
 @pytest.mark.parametrize(
-    "dni",
-    ["123456", "123456789", "1234abcd", ""],
-    ids=["seis_digitos", "nueve_digitos", "con_letras", "vacio"],
+    "identificador",
+    ["123456", "123456789", "1234abcd", "", "correo-invalido", "a@b"],
+    ids=[
+        "seis_digitos",
+        "nueve_digitos",
+        "con_letras",
+        "vacio",
+        "sin_arroba",
+        "email_invalido",
+    ],
 )
-async def test_dni_invalido_es_400(client, dni: str) -> None:
-    respuesta = await client.post("/api/v1/auth/login", json={"dni": dni, "password": PASSWORD})
+async def test_identificador_invalido_es_400(client, identificador: str) -> None:
+    respuesta = await client.post(
+        "/api/v1/auth/login",
+        json={"identificador": identificador, "password": PASSWORD},
+    )
 
     assert respuesta.status_code == 400
     problema = respuesta.json()
     assert problema["code"] == "VALIDACION"
-    assert problema["errors"][0]["field"] == "body.dni"
+    assert problema["errors"][0]["field"] == "body.identificador"

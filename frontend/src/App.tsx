@@ -1,13 +1,14 @@
 import { Link, Route, Routes } from "react-router-dom";
 
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { AppShell } from "@/components/layout/AppShell";
+import { AdminPage } from "@/features/admin/AdminPage";
 import { CambiarPasswordPage } from "@/features/auth/CambiarPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { PrimerIngresoPage } from "@/features/auth/PrimerIngresoPage";
 import { RecuperarPasswordPage } from "@/features/auth/RecuperarPasswordPage";
 import { RegistroPage } from "@/features/auth/RegistroPage";
 import { RestablecerPasswordPage } from "@/features/auth/RestablecerPasswordPage";
-import { VerificarEmailPage } from "@/features/auth/VerificarEmailPage";
 import { InicioPage } from "@/features/inicio/InicioPage";
 import { MedicoPage } from "@/features/medico/MedicoPage";
 import { RecepcionPage } from "@/features/recepcion/RecepcionPage";
@@ -40,28 +41,34 @@ export default function App() {
           <Route path="/registro" element={<RegistroPage />} />
         </Route>
 
-        {/* Abiertas con o sin sesión: se llega desde el enlace del correo y un
-            usuario ya autenticado también puede pedir el reenvío. */}
+        {/* Abiertas con o sin sesión: se llega desde el enlace del correo. */}
         <Route path="/recuperar-password" element={<RecuperarPasswordPage />} />
         <Route path="/restablecer-password" element={<RestablecerPasswordPage />} />
-        <Route path="/verificar-email" element={<VerificarEmailPage />} />
 
         <Route element={<RutaProtegida />}>
-          <Route path="/" element={<InicioPage />} />
           <Route path="/cambiar-password" element={<CambiarPasswordPage />} />
           <Route path="/primer-ingreso" element={<PrimerIngresoPage />} />
 
-          <Route element={<RutaProtegida roles={["PACIENTE"]} />}>
-            <Route path="/turnos" element={<MisTurnosPage />} />
-            <Route path="/turnos/reservar" element={<ReservarTurnoPage />} />
-          </Route>
+          {/* Rutas principales envueltas en AppShell con Sidebar y Topbar */}
+          <Route element={<AppShell />}>
+            <Route path="/" element={<InicioPage />} />
 
-          <Route element={<RutaProtegida roles={["RECEPCIONISTA", "ADMINISTRADOR"]} />}>
-            <Route path="/recepcion" element={<RecepcionPage />} />
-          </Route>
+            <Route element={<RutaProtegida roles={["PACIENTE"]} />}>
+              <Route path="/turnos" element={<MisTurnosPage />} />
+              <Route path="/turnos/reservar" element={<ReservarTurnoPage />} />
+            </Route>
 
-          <Route element={<RutaProtegida roles={["MEDICO", "ADMINISTRADOR"]} />}>
-            <Route path="/medico" element={<MedicoPage />} />
+            <Route element={<RutaProtegida roles={["RECEPCIONISTA", "ADMINISTRADOR"]} />}>
+              <Route path="/recepcion" element={<RecepcionPage />} />
+            </Route>
+
+            <Route element={<RutaProtegida roles={["MEDICO", "ADMINISTRADOR"]} />}>
+              <Route path="/medico" element={<MedicoPage />} />
+            </Route>
+
+            <Route element={<RutaProtegida roles={["ADMINISTRADOR"]} />}>
+              <Route path="/admin" element={<AdminPage />} />
+            </Route>
           </Route>
         </Route>
 

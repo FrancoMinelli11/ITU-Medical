@@ -109,7 +109,6 @@ async def test_reserva_web_ok_y_notificacion(
         rol=RolUsuario.PACIENTE,
         password=PASSWORD,
         email="paciente_verificado@example.com",
-        email_verificado=True,
     )
     await sesion.login(paciente_user.dni, PASSWORD)
 
@@ -134,21 +133,19 @@ async def test_reserva_web_ok_y_notificacion(
     assert "Confirmación de turno" in envios[0]["asunto"]
 
 
-async def test_reserva_web_sin_correo_verificado_falla(
+async def test_reserva_web_sin_verificacion_funciona(
     client: Any, sesion: Any, fabrica: Any
 ) -> None:
-    """P-32, RF-05: paciente sin correo verificado no puede reservar turnos."""
+    """P-32/RF-05: el registro web no exige verificar el correo para reservar."""
     admin_user = await fabrica.crear(rol=RolUsuario.ADMINISTRADOR, password=PASSWORD)
     sesion_admin = SesionAuth(client)
     await sesion_admin.login(admin_user.dni, PASSWORD)
     id_medico = await _crear_medico_con_agenda(client, sesion_admin, fabrica)
 
-    # Paciente con email_verificado=False
     paciente_user = await fabrica.crear(
         rol=RolUsuario.PACIENTE,
         password=PASSWORD,
-        email="no_verificado@example.com",
-        email_verificado=False,
+        email="sin_verificacion@example.com",
     )
     await sesion.login(paciente_user.dni, PASSWORD)
 
@@ -158,8 +155,8 @@ async def test_reserva_web_sin_correo_verificado_falla(
         json={"id_medico": id_medico, "fecha_hora": slot.isoformat()},
         headers=sesion.mutacion(),
     )
-    assert res.status_code == 403
-    assert res.json()["code"] == "EMAIL_NO_VERIFICADO"
+    assert res.status_code == 201, res.text
+    assert res.json()["estado"] == "RESERVADO"
 
 
 async def test_reserva_duplicada_mismo_medico_falla(client: Any, sesion: Any, fabrica: Any) -> None:
@@ -169,8 +166,8 @@ async def test_reserva_duplicada_mismo_medico_falla(client: Any, sesion: Any, fa
     await sesion_admin.login(admin_user.dni, PASSWORD)
     id_medico = await _crear_medico_con_agenda(client, sesion_admin, fabrica)
 
-    p1 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True)
-    p2 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True)
+    p1 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
+    p2 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
 
     slot = _calcular_slot_futuro(dias=2, hora=10, minuto=0)
     payload = {"id_medico": id_medico, "fecha_hora": slot.isoformat()}
@@ -196,8 +193,8 @@ async def test_reserva_concurrente_mismo_slot(nuevo_client: Any, fabrica: Any) -
     await sesion_admin.login(admin_user.dni, PASSWORD)
     id_medico = await _crear_medico_con_agenda(c_admin, sesion_admin, fabrica)
 
-    p1 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True)
-    p2 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True)
+    p1 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
+    p2 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
 
     c1 = nuevo_client()
     s1 = SesionAuth(c1)
@@ -240,9 +237,7 @@ async def test_reserva_solapada_mismo_paciente_distintos_medicos_falla(
     id_medico1 = await _crear_medico_con_agenda(client, sesion_admin, fabrica)
     id_medico2 = await _crear_medico_con_agenda(client, sesion_admin, fabrica)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     await sesion.login(paciente.dni, PASSWORD)
 
     slot = _calcular_slot_futuro(dias=2, hora=11, minuto=0)
@@ -303,9 +298,7 @@ async def test_reserva_web_usuario_rojo_rechazada(client: Any, sesion: Any, fabr
     admin = await _admin_user(fabrica, sesion)
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
 
     # Aplicar restricción de Usuario rojo activa
     async with SessionLocal() as db:
@@ -353,9 +346,7 @@ async def test_reserva_fuera_de_agenda_o_bloqueada_rechazada(
     admin = await _admin_user(fabrica, sesion)
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     await sesion.login(paciente.dni, PASSWORD)
 
     # 1. Horario fuera de agenda (16:00 hs, médico atiende solo de 08:00 a 14:00)
@@ -395,8 +386,8 @@ async def test_listar_turnos_permisos_y_filtros(client: Any, sesion: Any, fabric
     await _admin_user(fabrica, sesion)
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
 
-    p1 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True)
-    p2 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD, email_verificado=True)
+    p1 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
+    p2 = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
 
     slot1 = _calcular_slot_futuro(dias=2, hora=9, minuto=0)
     slot2 = _calcular_slot_futuro(dias=2, hora=9, minuto=30)

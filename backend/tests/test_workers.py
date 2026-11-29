@@ -36,3 +36,11 @@ def test_scheduler_registra_su_cron() -> None:
     nombres = {funcion.__name__ for funcion in argumentos["functions"]}
     assert "recordatorios" in nombres
     assert argumentos["cron_jobs"]
+
+
+def test_scheduler_no_consume_los_jobs_de_correo() -> None:
+    """El worker de correo y el scheduler deben usar colas distintas."""
+    scheduler = get_kwargs(SchedulerWorker)["queue_name"]
+    worker = get_kwargs(SettingsWorker).get("queue_name", "arq:queue")
+    assert scheduler == "arq:queue:scheduler"
+    assert scheduler != worker

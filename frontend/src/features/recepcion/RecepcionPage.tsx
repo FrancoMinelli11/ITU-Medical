@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
-import { AppNavbar } from "@/components/layout/AppNavbar";
 import { Alerta } from "@/components/ui/Alerta";
-import { Boton } from "@/components/ui/Boton";
-import { Cargando } from "@/components/ui/Cargando";
+import { Icon } from "@/components/ui/Icon";
 import { ModalConfirmacion } from "@/components/ui/ModalConfirmacion";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { formatFechaHora, formatHora } from "@/lib/dates";
-import { mensajeDeError } from "@/lib/problem";
+import { Status } from "@/components/ui/Status";
 import type { TurnoResponse } from "@/features/turnos/types";
+import { fechaHoyBuenosAires, formatPartesFecha } from "@/lib/dates";
+import { mensajeDeError } from "@/lib/problem";
 import {
   type PacienteItem,
   type SolicitudCancelacionOut,
@@ -17,22 +17,50 @@ import {
 } from "./api";
 
 export function RecepcionPage() {
-  const [pestaña, setPestaña] = useState<"espera" | "pacientes" | "solicitudes" | "cierre">("espera");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const tabValida = (tab: string | null): tab is "espera" | "llegada" | "pacientes" | "solicitudes" | "cierre" =>
+    tab === "espera" || tab === "pacientes" || tab === "solicitudes" || tab === "cierre";
+
+  const [pestaña, setPestaña] = useState<
+    "espera" | "llegada" | "pacientes" | "solicitudes" | "cierre"
+  >(tabValida(tabParam) ? tabParam : "espera");
+
+  useEffect(() => {
+    if (tabValida(tabParam)) {
+      setPestaña(tabParam);
+    }
+  }, [tabParam]);
+
+  const cambiarPestaña = (nueva: "espera" | "pacientes" | "solicitudes" | "cierre") => {
+    setPestaña(nueva);
+    setSearchParams({ tab: nueva });
+  };
 
   // Estado Sala de Espera
   const [salaEspera, setSalaEspera] = useState<TurnoEnEsperaResponse[]>([]);
   const [cargandoEspera, setCargandoEspera] = useState(false);
 
-  // Estado Llegada de Pacientes
+  // Turnos reservados para hoy (aún sin llegada registrada)
+  const [turnosReservadosHoy, setTurnosReservadosHoy] = useState<TurnoResponse[]>([]);
+  const [cargandoReservadosHoy, setCargandoReservadosHoy] = useState(false);
+
+  // Estado Llegada de Pacientes (Typeahead)
   const [dniBusquedaLlegada, setDniBusquedaLlegada] = useState("");
+  const [sugerenciasLlegada, setSugerenciasLlegada] = useState<PacienteItem[]>([]);
+  const [buscandoSugerenciasLlegada, setBuscandoSugerenciasLlegada] = useState(false);
+  const secuenciaSugerenciasLlegada = useRef(0);
   const [buscandoPacienteLlegada, setBuscandoPacienteLlegada] = useState(false);
   const [pacienteLlegada, setPacienteLlegada] = useState<PacienteItem | null>(null);
   const [turnosHoyPaciente, setTurnosHoyPaciente] = useState<TurnoResponse[]>([]);
   const [cargandoTurnosHoy, setCargandoTurnosHoy] = useState(false);
   const [registrandoLlegadaId, setRegistrandoLlegadaId] = useState<string | null>(null);
 
-  // Estado Búsqueda de Pacientes
+  // Estado Búsqueda de Pacientes (Typeahead)
   const [dniBusqueda, setDniBusqueda] = useState("");
+  const [sugerenciasPacientes, setSugerenciasPacientes] = useState<PacienteItem[]>([]);
+  const [buscandoSugerenciasPacientes, setBuscandoSugerenciasPacientes] = useState(false);
+  const secuenciaSugerenciasPacientes = useRef(0);
   const [pacienteSeleccionado, setPacienteSeleccionado] = useState<PacienteItem | null>(null);
   const [buscandoPaciente, setBuscandoPaciente] = useState(false);
   const [esUsuarioRojo, setEsUsuarioRojo] = useState(false);
@@ -60,7 +88,7 @@ export function RecepcionPage() {
   const [ejecutandoCierre, setEjecutandoCierre] = useState(false);
   const [resultadoCierre, setResultadoCierre] = useState<string | null>(null);
 
-  // Estados de confirmación y modales UI accesibles
+  // Estados de confirmación accesibles
   const [idTurnoAusenteConfirmar, setIdTurnoAusenteConfirmar] = useState<string | null>(null);
   const [confirmarLevantarRojo, setConfirmarLevantarRojo] = useState(false);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
@@ -84,6 +112,19 @@ export function RecepcionPage() {
     }
   };
 
+  // Cargar turnos reservados para hoy
+  const cargarTurnosReservadosHoy = async () => {
+    setCargandoReservadosHoy(true);
+    try {
+      const res = await recepcionApi.listarTurnosReservadosDelDia();
+      setTurnosReservadosHoy(res.items);
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      setCargandoReservadosHoy(false);
+    }
+  };
+
   // Cargar solicitudes de cancelación
   const cargarSolicitudes = async () => {
     setCargandoSolicitudes(true);
@@ -98,105 +139,100 @@ export function RecepcionPage() {
   };
 
   useEffect(() => {
-    if (pestaña === "espera") void cargarSalaEspera();
-    if (pestaña === "solicitudes") void cargarSolicitudes();
-  }, [pestaña]);
+    void cargarSalaEspera();
+    void cargarTurnosReservadosHoy();
+    void cargarSolicitudes();
+  }, []);
 
-  // Buscar paciente por DNI
-  const handleBuscarPaciente = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!dniBusqueda.trim()) return;
-    setBuscandoPaciente(true);
-    setError(null);
-    setMensajeExito(null);
-    const q = dniBusqueda.trim();
-    try {
-      const res = await recepcionApi.buscarPacientes(q);
-      // La búsqueda es parcial: se elige la coincidencia exacta de DNI, o la única que haya.
-      const p =
-        res.items.find((x: PacienteItem) => x.dni === q) ?? (res.items.length === 1 ? res.items[0] : null);
-      if (p) {
-        setPacienteSeleccionado(p);
-        const est = await recepcionApi.obtenerEstadoRestriccion(p.id_paciente);
-        setEsUsuarioRojo(est.es_usuario_rojo);
-        setIdRestriccionActiva(est.restriccion_activa?.id_restriccion || null);
-      } else {
-        setPacienteSeleccionado(null);
-        setError(
-          res.items.length === 0
-            ? "No se encontró ningún paciente con el DNI ingresado."
-            : "Hay varias coincidencias: ingresá el DNI completo.",
-        );
+  // ─── Typeahead: Llegada de Pacientes ─────────────────────────────────────────
+
+  useEffect(() => {
+    const q = dniBusquedaLlegada.trim();
+    const secuencia = ++secuenciaSugerenciasLlegada.current;
+
+    if (!q || pacienteLlegada?.dni === q) {
+      setSugerenciasLlegada([]);
+      setBuscandoSugerenciasLlegada(false);
+      return;
+    }
+
+    // Limpiar resultados previos: los del texto anterior ya no aplican
+    setSugerenciasLlegada([]);
+    setBuscandoSugerenciasLlegada(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await recepcionApi.buscarPacientes(q);
+        // Descartar respuestas de búsquedas que quedaron atrás
+        if (secuencia !== secuenciaSugerenciasLlegada.current) return;
+        setSugerenciasLlegada(res.items);
+      } catch {
+        if (secuencia === secuenciaSugerenciasLlegada.current) {
+          setSugerenciasLlegada([]);
+        }
+      } finally {
+        if (secuencia === secuenciaSugerenciasLlegada.current) {
+          setBuscandoSugerenciasLlegada(false);
+        }
       }
-    } catch (err) {
-      setError(mensajeDeError(err));
-    } finally {
-      setBuscandoPaciente(false);
-    }
-  };
+    }, 250);
 
-  // Alta de nuevo paciente
-  const handleCrearPaciente = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setGuardandoPaciente(true);
+    return () => clearTimeout(timer);
+  }, [dniBusquedaLlegada, pacienteLlegada]);
+
+  const seleccionarPacienteLlegada = async (p: PacienteItem) => {
+    setDniBusquedaLlegada(p.dni);
+    setSugerenciasLlegada([]);
+    setPacienteLlegada(p);
     setError(null);
+    setCargandoTurnosHoy(true);
+
+    const fechaHoy = fechaHoyBuenosAires();
+
     try {
-      const creado = await recepcionApi.crearPaciente({
-        dni: nuevoDni.trim(),
-        nombre: nuevoNombre.trim(),
-        apellido: nuevoApellido.trim(),
-        email: nuevoEmail.trim(),
-      });
-      setPacienteSeleccionado(creado);
-      setDniBusqueda(creado.dni);
-      setMostrarAlta(false);
-      setMensajeExito(`Paciente ${creado.nombre} ${creado.apellido} creado exitosamente.`);
+      const resTurnos = await recepcionApi.listarTurnosDelPaciente(p.id_paciente, fechaHoy);
+      const reservadosHoy = resTurnos.items.filter((t) => t.estado === "RESERVADO");
+      setTurnosHoyPaciente(reservadosHoy);
     } catch (err) {
       setError(mensajeDeError(err));
     } finally {
-      setGuardandoPaciente(false);
+      setCargandoTurnosHoy(false);
     }
   };
 
-  // Buscar turnos de hoy del paciente para registrar llegada
   const handleBuscarPacienteLlegada = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = dniBusquedaLlegada.trim();
     if (!q) return;
+
     setBuscandoPacienteLlegada(true);
     setError(null);
     setMensajeExito(null);
     setPacienteLlegada(null);
     setTurnosHoyPaciente([]);
+    setSugerenciasLlegada([]);
+
     try {
       const res = await recepcionApi.buscarPacientes(q);
-      const p =
-        res.items.find((x: PacienteItem) => x.dni === q) ?? (res.items.length === 1 ? res.items[0] : null);
-      if (!p) {
-        setError(
-          res.items.length === 0
-            ? "No se encontró ningún paciente con el DNI ingresado."
-            : "Hay varias coincidencias: ingresá el DNI completo.",
-        );
-        return;
+      const exacto = res.items.find((x: PacienteItem) => x.dni === q);
+
+      if (exacto) {
+        await seleccionarPacienteLlegada(exacto);
+      } else if (res.items.length === 1) {
+        await seleccionarPacienteLlegada(res.items[0]);
+      } else if (res.items.length > 1) {
+        setSugerenciasLlegada(res.items);
+        setError("Hay varias coincidencias: ingresá el DNI completo.");
+      } else {
+        setError("No se encontró ningún paciente con ese DNI.");
       }
-      setPacienteLlegada(p);
-      setCargandoTurnosHoy(true);
-      const formatoDia = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Argentina/Buenos_Aires",
-      });
-      const hoyBA = formatoDia.format(new Date());
-      const turnosRes = await recepcionApi.listarTurnosDelPaciente(p.id_paciente, hoyBA);
-      setTurnosHoyPaciente(turnosRes.items);
     } catch (err) {
       setError(mensajeDeError(err));
     } finally {
       setBuscandoPacienteLlegada(false);
-      setCargandoTurnosHoy(false);
     }
   };
 
-  // Registrar llegada de turno con un clic
   const handleRegistrarLlegadaTurno = async (idTurno: string) => {
     setRegistrandoLlegadaId(idTurno);
     setError(null);
@@ -205,6 +241,7 @@ export function RecepcionPage() {
       await recepcionApi.registrarLlegada(idTurno);
       setMensajeExito("Llegada registrada con éxito. El paciente ingresó a la sala de espera.");
       setTurnosHoyPaciente((prev) => prev.filter((t) => t.id_turno !== idTurno));
+      setTurnosReservadosHoy((prev) => prev.filter((t) => t.id_turno !== idTurno));
       void cargarSalaEspera();
     } catch (err) {
       setError(mensajeDeError(err));
@@ -213,7 +250,117 @@ export function RecepcionPage() {
     }
   };
 
-  // Marcar ausencia individual con confirmación accesible
+  // ─── Typeahead: Ficha de Pacientes ──────────────────────────────────────────
+
+  useEffect(() => {
+    const q = dniBusqueda.trim();
+    const secuencia = ++secuenciaSugerenciasPacientes.current;
+
+    if (!q || pacienteSeleccionado?.dni === q) {
+      setSugerenciasPacientes([]);
+      setBuscandoSugerenciasPacientes(false);
+      return;
+    }
+
+    // Limpiar resultados previos: los del texto anterior ya no aplican
+    setSugerenciasPacientes([]);
+    setBuscandoSugerenciasPacientes(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await recepcionApi.buscarPacientes(q);
+        // Descartar respuestas de búsquedas que quedaron atrás
+        if (secuencia !== secuenciaSugerenciasPacientes.current) return;
+        setSugerenciasPacientes(res.items);
+      } catch {
+        if (secuencia === secuenciaSugerenciasPacientes.current) {
+          setSugerenciasPacientes([]);
+        }
+      } finally {
+        if (secuencia === secuenciaSugerenciasPacientes.current) {
+          setBuscandoSugerenciasPacientes(false);
+        }
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [dniBusqueda, pacienteSeleccionado]);
+
+  const seleccionarPacienteFicha = async (p: PacienteItem) => {
+    setDniBusqueda(p.dni);
+    setSugerenciasPacientes([]);
+    setPacienteSeleccionado(p);
+    setError(null);
+    try {
+      const estadoRes = await recepcionApi.obtenerEstadoRestriccion(p.id_paciente);
+      setEsUsuarioRojo(estadoRes.es_usuario_rojo);
+      setIdRestriccionActiva(estadoRes.restriccion_activa?.id_restriccion || null);
+    } catch {
+      setEsUsuarioRojo(false);
+    }
+  };
+
+  const handleBuscarPaciente = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = dniBusqueda.trim();
+    if (!q) return;
+
+    setBuscandoPaciente(true);
+    setError(null);
+    setMensajeExito(null);
+    setPacienteSeleccionado(null);
+    setSugerenciasPacientes([]);
+
+    try {
+      const res = await recepcionApi.buscarPacientes(q);
+      const exacto = res.items.find((x: PacienteItem) => x.dni === q);
+
+      if (exacto) {
+        await seleccionarPacienteFicha(exacto);
+      } else if (res.items.length === 1) {
+        await seleccionarPacienteFicha(res.items[0]);
+      } else if (res.items.length > 1) {
+        setSugerenciasPacientes(res.items);
+        setError("Hay varias coincidencias: ingresá el DNI completo.");
+      } else {
+        setError("No se encontró ningún paciente con ese DNI.");
+      }
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      setBuscandoPaciente(false);
+    }
+  };
+
+  // Crear paciente
+  const handleCrearPaciente = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGuardandoPaciente(true);
+    setError(null);
+    try {
+      const nuevo = await recepcionApi.crearPaciente({
+        dni: nuevoDni.trim(),
+        nombre: nuevoNombre.trim(),
+        apellido: nuevoApellido.trim(),
+        email: nuevoEmail.trim().toLowerCase(),
+      });
+      setMostrarAlta(false);
+      setNuevoDni("");
+      setNuevoNombre("");
+      setNuevoApellido("");
+      setNuevoEmail("");
+      await seleccionarPacienteFicha(nuevo);
+      setMensajeExito(
+        `Paciente ${nuevo.nombre} ${nuevo.apellido} dado de alta con éxito. Contraseña inicial: ${nuevo.dni}`,
+      );
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      setGuardandoPaciente(false);
+    }
+  };
+
+  // Marcar ausente
   const ejecutarMarcarAusente = async () => {
     if (!idTurnoAusenteConfirmar) return;
     setError(null);
@@ -227,13 +374,11 @@ export function RecepcionPage() {
     }
   };
 
-  // Resolver solicitud de cancelación
+  // Aprobar solicitud
   const handleAprobarSolicitud = async (idSolicitud: string) => {
     setError(null);
     try {
-      await recepcionApi.resolverSolicitudCancelacion(idSolicitud, {
-        aprobada: true,
-      });
+      await recepcionApi.resolverSolicitudCancelacion(idSolicitud, { aprobada: true });
       setMensajeExito("Solicitud aprobada: el turno fue cancelado y el horario liberado.");
       void cargarSolicitudes();
     } catch (err) {
@@ -241,6 +386,7 @@ export function RecepcionPage() {
     }
   };
 
+  // Rechazar solicitud
   const ejecutarRechazoSolicitud = async () => {
     if (!solicitudRechazarId || !motivoRechazoSolicitud.trim()) return;
     setResolviendoSolicitud(true);
@@ -261,7 +407,7 @@ export function RecepcionPage() {
     }
   };
 
-  // Clasificar usuario rojo
+  // Sancionar Usuario Rojo
   const handleClasificarRojo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pacienteSeleccionado) return;
@@ -284,7 +430,7 @@ export function RecepcionPage() {
     }
   };
 
-  // Levantar restricción
+  // Levantar Restricción
   const ejecutarLevantarRestriccion = async () => {
     if (!idRestriccionActiva) return;
     setError(null);
@@ -293,7 +439,7 @@ export function RecepcionPage() {
       setEsUsuarioRojo(false);
       setIdRestriccionActiva(null);
       setConfirmarLevantarRojo(false);
-      setMensajeExito("Restricción levantada exitosamente. El paciente puede operar con normalidad.");
+      setMensajeExito("Restricción levantada exitosamente.");
     } catch (err) {
       setError(mensajeDeError(err));
     }
@@ -306,10 +452,9 @@ export function RecepcionPage() {
     setResultadoCierre(null);
     try {
       const res = await recepcionApi.cerrarJornada();
-      setResultadoCierre(
-        `Cierre completado: se marcaron ${res.total_ausentes} turnos como ausentes.`
-      );
+      setResultadoCierre(`Cierre completado: se marcaron ${res.total_ausentes} turnos como ausentes.`);
       setConfirmarCierre(false);
+      void cargarSalaEspera();
     } catch (err) {
       setError(mensajeDeError(err));
     } finally {
@@ -318,114 +463,179 @@ export function RecepcionPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <AppNavbar />
-
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-10">
+    <>
+      <div className="page-title">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Módulo de Recepción
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Control de llegadas, sala de espera con prioridad inteligente, gestión de pacientes y cierre de jornada.
+          <p>ITU MEDICAL</p>
+          <h1>Módulo de Recepción</h1>
+          <span>Control de sala de espera, búsqueda en vivo por DNI o nombre y gestión de pacientes.</span>
+        </div>
+      </div>
+
+      {error && <Alerta tipo="error">{error}</Alerta>}
+      {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
+
+      {/* Barra de Estadísticas */}
+      <section className="stats">
+        <div>
+          <span className="stat-icon green">
+            <Icon name="people" />
+          </span>
+          <p>
+            En espera<b>{salaEspera.length} pacientes</b>
           </p>
+          <small>Ahora</small>
         </div>
 
-        {error && <Alerta tipo="error">{error}</Alerta>}
-        {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
-
-        {/* Pestañas */}
-        <div className="flex border-b border-slate-200 space-x-6">
-          <button
-            type="button"
-            onClick={() => setPestaña("espera")}
-            className={`pb-3 text-sm font-semibold border-b-2 transition ${
-              pestaña === "espera"
-                ? "border-brand-600 text-brand-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Sala de Espera ({salaEspera.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setPestaña("pacientes")}
-            className={`pb-3 text-sm font-semibold border-b-2 transition ${
-              pestaña === "pacientes"
-                ? "border-brand-600 text-brand-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Pacientes & DNI
-          </button>
-          <button
-            type="button"
-            onClick={() => setPestaña("solicitudes")}
-            className={`pb-3 text-sm font-semibold border-b-2 transition ${
-              pestaña === "solicitudes"
-                ? "border-brand-600 text-brand-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Cancelaciones Rápidas ({solicitudes.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setPestaña("cierre")}
-            className={`pb-3 text-sm font-semibold border-b-2 transition ${
-              pestaña === "cierre"
-                ? "border-brand-600 text-brand-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Cierre de Jornada
-          </button>
+        <div>
+          <span className="stat-icon blue">
+            <Icon name="calendar" />
+          </span>
+          <p>
+            Cancelaciones<b>{solicitudes.length} pendientes</b>
+          </p>
+          <small>&lt; 24 hs</small>
         </div>
 
-        {/* PESTAÑA: SALA DE ESPERA (RF-12) */}
-        {pestaña === "espera" && (
-          <div className="space-y-6">
-            {/* Registro de llegada buscando por DNI */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div>
+          <span className="stat-icon amber">
+            <Icon name="clock" />
+          </span>
+          <p>
+            Cierre de Jornada<b>Marcado ausente</b>
+          </p>
+          <small>Final de turno</small>
+        </div>
+      </section>
+
+      {/* Pestañas de Administración */}
+      <div className="admin-tabs">
+        <button
+          type="button"
+          className={pestaña === "espera" ? "active" : ""}
+          onClick={() => cambiarPestaña("espera")}
+        >
+          Sala de espera
+        </button>
+        <button
+          type="button"
+          className={pestaña === "pacientes" ? "active" : ""}
+          onClick={() => cambiarPestaña("pacientes")}
+        >
+          Pacientes & DNI
+        </button>
+        <button
+          type="button"
+          className={pestaña === "solicitudes" ? "active" : ""}
+          onClick={() => cambiarPestaña("solicitudes")}
+        >
+          Solicitudes {solicitudes.length > 0 && <b>{solicitudes.length}</b>}
+        </button>
+        <button
+          type="button"
+          className={pestaña === "cierre" ? "active" : ""}
+          onClick={() => cambiarPestaña("cierre")}
+        >
+          Cierre de jornada
+        </button>
+      </div>
+
+      {/* PESTAÑA: SALA DE ESPERA (RF-12) & REGISTRO DE LLEGADA */}
+      {pestaña === "espera" && (
+        <div className="space-y-6">
+          {/* Registro rápido de llegada con Autocomplete */}
+          <section className="panel panel-dropdown">
+            <div className="panel-head">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Registrar Llegada de Paciente
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Buscá al paciente por DNI para ver sus turnos reservados de hoy y registrar su ingreso con un clic.
-                </p>
+                <h2>Registrar Llegada de Paciente</h2>
+                <p>Buscá al paciente por DNI o por nombre/apellido mientras escribís para ver sus turnos de hoy.</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="relative">
+                <form onSubmit={handleBuscarPacienteLlegada} className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-2 border border-slate-300 rounded-xl px-3 py-2 w-full sm:w-96 bg-white focus-within:ring-2 focus-within:ring-brand-500">
+                    <Icon name="search" size={17} />
+                    <input
+                      type="text"
+                      placeholder="Ingresá DNI del paciente, nombre o apellido..."
+                      value={dniBusquedaLlegada}
+                      onChange={(e) => setDniBusquedaLlegada(e.target.value)}
+                      className="outline-none text-sm w-full"
+                      required
+                    />
+                    {buscandoSugerenciasLlegada && (
+                      <span className="text-xs text-slate-400 animate-spin">⟳</span>
+                    )}
+                  </label>
+                  <button type="submit" className="primary" disabled={buscandoPacienteLlegada}>
+                    {buscandoPacienteLlegada ? "Buscando..." : "Buscar turnos de hoy"}
+                  </button>
+                  {pacienteLlegada && (
+                    <button
+                      type="button"
+                      className="secondary text-xs"
+                      onClick={() => {
+                        setPacienteLlegada(null);
+                        setTurnosHoyPaciente([]);
+                        setDniBusquedaLlegada("");
+                      }}
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </form>
+
+                {/* Dropdown de autocompletado en vivo */}
+                {sugerenciasLlegada.length > 0 && (
+                  <div className="absolute z-20 top-full left-0 mt-1 w-full sm:w-96 rounded-xl border border-slate-200 bg-white p-1 shadow-lg max-h-60 overflow-y-auto">
+                    <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      Resultados ({sugerenciasLlegada.length})
+                    </div>
+                    {sugerenciasLlegada.map((p) => {
+                      const ini = `${p.nombre.charAt(0)}${p.apellido.charAt(0)}`.toUpperCase();
+                      return (
+                        <button
+                          key={p.id_paciente}
+                          type="button"
+                          className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors border-b last:border-b-0 border-slate-100"
+                          onClick={() => void seleccionarPacienteLlegada(p)}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
+                              {ini}
+                            </span>
+                            <div>
+                              <b className="text-xs font-semibold text-slate-900 block">
+                                {p.nombre} {p.apellido}
+                              </b>
+                              <span className="text-[11px] text-slate-500">
+                                DNI {p.dni}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="text-xs text-brand-600 font-semibold">Seleccionar</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              <form onSubmit={handleBuscarPacienteLlegada} className="flex flex-wrap items-center gap-3">
-                <input
-                  type="text"
-                  placeholder="Ingresá DNI del paciente..."
-                  value={dniBusquedaLlegada}
-                  onChange={(e) => setDniBusquedaLlegada(e.target.value)}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 w-full sm:w-80 focus:border-brand-500 focus:ring-brand-500"
-                  required
-                />
-                <Boton
-                  type="submit"
-                  className="w-auto text-xs py-2 px-4"
-                  cargando={buscandoPacienteLlegada}
-                >
-                  Buscar Turnos de Hoy
-                </Boton>
-              </form>
-
               {cargandoTurnosHoy && (
-                <div className="py-4 flex justify-center">
-                  <Cargando texto="Buscando turnos de hoy..." />
+                <div className="py-4 space-y-2">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
                 </div>
               )}
 
               {pacienteLlegada && !cargandoTurnosHoy && (
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 space-y-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                   <div>
-                    <p className="text-sm font-bold text-slate-900">
+                    <h3 className="font-bold text-slate-900">
                       {pacienteLlegada.nombre} {pacienteLlegada.apellido}
-                    </p>
+                    </h3>
                     <p className="text-xs text-slate-500">
                       DNI {pacienteLlegada.dni} · {pacienteLlegada.email}
                     </p>
@@ -437,542 +647,658 @@ export function RecepcionPage() {
                     </p>
                   ) : (
                     <div className="divide-y divide-slate-200">
-                      {turnosHoyPaciente.map((turno) => (
-                        <div
-                          key={turno.id_turno}
-                          className="py-2.5 flex flex-wrap items-center justify-between gap-3"
-                        >
-                          <div>
-                            <span className="font-semibold text-sm text-slate-900">
-                              {formatHora(turno.fecha_hora)} hs
-                            </span>
-                            <span className="text-xs text-slate-600 block">
-                              Dr(a). {turno.medico_nombre} {turno.medico_apellido} · {turno.especialidad_nombre}
-                            </span>
-                          </div>
-                          <Boton
-                            type="button"
-                            className="w-auto text-xs py-1.5 px-3 bg-brand-600 hover:bg-brand-700"
-                            cargando={registrandoLlegadaId === turno.id_turno}
-                            onClick={() => handleRegistrarLlegadaTurno(turno.id_turno)}
+                      {turnosHoyPaciente.map((turno) => {
+                        const hora = formatPartesFecha(turno.fecha_hora).horaTexto;
+
+                        return (
+                          <div
+                            key={turno.id_turno}
+                            className="py-3 flex flex-wrap items-center justify-between gap-3"
                           >
-                            Registrar Llegada
-                          </Boton>
-                        </div>
-                      ))}
+                            <div>
+                              <span className="font-semibold text-sm text-slate-900">
+                                {hora} hs
+                              </span>
+                              <span className="text-xs text-slate-600 block">
+                                Dr(a). {turno.medico_nombre} {turno.medico_apellido} · {turno.especialidad_nombre}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="primary"
+                              disabled={registrandoLlegadaId === turno.id_turno}
+                              onClick={() => void handleRegistrarLlegadaTurno(turno.id_turno)}
+                            >
+                              {registrandoLlegadaId === turno.id_turno ? "Registrando..." : "Registrar Llegada"}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
               )}
             </div>
+          </section>
 
-            {/* Tabla con Orden de Atención RF-12 */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    Pacientes en Espera (Orden de Prioridad)
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Ordenados según el algoritmo de prioridad (RF-12): pacientes puntuales en tolerancia de 10 min por horario de turno; pacientes demorados por hora de llegada.
-                  </p>
+          {/* Turnos reservados para hoy (RF-07, RF-11) */}
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Turnos reservados para hoy</h2>
+                <p>
+                  Pacientes que todavía no registraron su llegada. Podés registrar la llegada
+                  directamente desde acá.
+                </p>
+              </div>
+              <div className="panel-tools">
+                <span className="text-xs font-semibold text-slate-500">
+                  {turnosReservadosHoy.length} reservado(s)
+                </span>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => void cargarTurnosReservadosHoy()}
+                  disabled={cargandoReservadosHoy}
+                  aria-label="Actualizar turnos reservados de hoy"
+                >
+                  <Icon name="refresh" />
+                </button>
+              </div>
+            </div>
+
+            {cargandoReservadosHoy ? (
+              <div className="space-y-3 p-6">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ) : turnosReservadosHoy.length === 0 ? (
+              <div className="empty-action">
+                <span>
+                  <Icon name="calendar" size={28} />
+                </span>
+                <h3>No hay turnos reservados para hoy</h3>
+                <p>Las reservas del día van a aparecer acá para registrar la llegada.</p>
+              </div>
+            ) : (
+              <div className="patient-table">
+                <div className="table-row table-header">
+                  <span>PACIENTE</span>
+                  <span>TURNO</span>
+                  <span>PROFESIONAL</span>
+                  <span>ESTADO</span>
+                  <span />
                 </div>
-                <Boton
-                  variante="secundario"
-                  className="w-auto text-xs py-1.5 px-3"
+
+                {turnosReservadosHoy.map((t) => {
+                  const nombre = t.paciente_nombre ?? "Paciente";
+                  const apellido = t.paciente_apellido ?? "";
+                  const iniciales = `${nombre.charAt(0)}${apellido.charAt(0)}`.toUpperCase();
+                  const partesTurno = formatPartesFecha(t.fecha_hora);
+
+                  return (
+                    <div className="table-row" key={t.id_turno}>
+                      <span className="patient">
+                        <i>{iniciales}</i>
+                        <b>
+                          {t.paciente_nombre} {t.paciente_apellido}
+                          <small>DNI {t.paciente_dni}</small>
+                        </b>
+                      </span>
+
+                      <span>
+                        <b>{partesTurno.horaTexto} hs</b>
+                        <small>{partesTurno.diaMesTexto}</small>
+                      </span>
+
+                      <span>
+                        <b>Dr(a). {t.medico_nombre} {t.medico_apellido}</b>
+                        <small>{t.especialidad_nombre}</small>
+                      </span>
+
+                      <span>
+                        <Status tone="blue">RESERVADO</Status>
+                      </span>
+
+                      <span>
+                        <button
+                          type="button"
+                          className="row-action"
+                          disabled={registrandoLlegadaId === t.id_turno}
+                          onClick={() => void handleRegistrarLlegadaTurno(t.id_turno)}
+                        >
+                          {registrandoLlegadaId === t.id_turno
+                            ? "Registrando..."
+                            : "Registrar llegada"}
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Tabla de sala de espera */}
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Pacientes en Espera (Orden de Prioridad)</h2>
+                <p>Ordenados según algoritmo RF-12: puntuales en tolerancia de 10 min por horario de turno.</p>
+              </div>
+              <div className="panel-tools">
+                <button
+                  type="button"
+                  className="icon-button"
                   onClick={cargarSalaEspera}
                   disabled={cargandoEspera}
+                  aria-label="Actualizar sala de espera"
                 >
-                  Actualizar
-                </Boton>
+                  <Icon name="refresh" />
+                </button>
               </div>
+            </div>
 
-              {cargandoEspera ? (
-                <div className="space-y-3 py-4">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-12 w-full" />
+            {cargandoEspera ? (
+              <div className="space-y-3 p-6">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ) : salaEspera.length === 0 ? (
+              <div className="empty-action">
+                <span>
+                  <Icon name="people" size={28} />
+                </span>
+                <h3>No hay pacientes en espera</h3>
+                <p>Los pacientes ingresarán aquí al registrar su llegada en recepción.</p>
+              </div>
+            ) : (
+              <div className="patient-table">
+                <div className="table-row table-header">
+                  <span>PACIENTE</span>
+                  <span>TURNO</span>
+                  <span>PROFESIONAL</span>
+                  <span>LLEGADA</span>
+                  <span>CONDICIÓN</span>
+                  <span />
                 </div>
-              ) : salaEspera.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-                  No hay pacientes en sala de espera en este momento.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm text-slate-600">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase font-bold text-slate-700">
-                      <tr>
-                        <th className="py-3 px-4">Prioridad</th>
-                        <th className="py-3 px-4">Paciente</th>
-                        <th className="py-3 px-4">Profesional</th>
-                        <th className="py-3 px-4">Turno Programado</th>
-                        <th className="py-3 px-4">Llegada</th>
-                        <th className="py-3 px-4">Condición</th>
-                        <th className="py-3 px-4 text-right">Acción</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {salaEspera.map((t) => (
-                        <tr key={t.id_turno} className="hover:bg-slate-50/50">
-                          <td className="py-3 px-4">
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700 font-bold text-xs">
-                              {t.orden_atencion}
+
+                {salaEspera.map((t) => {
+                  const iniciales = `${t.paciente_nombre.charAt(0)}${t.paciente_apellido.charAt(0)}`.toUpperCase();
+                  const partesTurno = formatPartesFecha(t.fecha_hora);
+                  const partesLlegada = formatPartesFecha(t.fecha_hora_llegada);
+
+                  return (
+                    <div className="table-row" key={t.id_turno}>
+                      <span className="patient">
+                        <i>{iniciales}</i>
+                        <b>
+                          {t.paciente_nombre} {t.paciente_apellido}
+                          <small>DNI {t.paciente_dni}</small>
+                        </b>
+                      </span>
+
+                      <span>
+                        <b>{partesTurno.horaTexto} hs</b>
+                        <small>Prioridad #{t.orden_atencion}</small>
+                      </span>
+
+                      <span>
+                        <b>Dr(a). {t.medico_nombre} {t.medico_apellido}</b>
+                        <small>{t.especialidad_nombre}</small>
+                      </span>
+
+                      <span>
+                        <b>{partesLlegada.horaTexto} hs</b>
+                      </span>
+
+                      <span>
+                        <Status tone={t.en_tolerancia ? "green" : "amber"}>
+                          {t.en_tolerancia ? "En tolerancia" : "Demorado (+10m)"}
+                        </Status>
+                      </span>
+
+                      <span>
+                        <button
+                          type="button"
+                          className="row-action"
+                          onClick={() => setIdTurnoAusenteConfirmar(t.id_turno)}
+                        >
+                          Ausente
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* PESTAÑA: PACIENTES & DNI CON TYPEAHEAD */}
+      {pestaña === "pacientes" && (
+        <section className="panel panel-dropdown">
+          <div className="panel-head">
+            <div>
+              <h2>Búsqueda y Ficha de Pacientes</h2>
+              <p>Consultá en vivo por DNI o nombre/apellido, estado de cuenta y restricciones.</p>
+            </div>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setMostrarAlta(true)}
+            >
+              <Icon name="plus" size={16} /> Alta de Paciente
+            </button>
+          </div>
+
+          <div className="p-6 space-y-6">
+            <div className="relative w-full sm:w-96">
+              <form onSubmit={handleBuscarPaciente} className="flex items-center gap-3">
+                <label className="flex items-center gap-2 border border-slate-300 rounded-xl px-3 py-2 w-full bg-white focus-within:ring-2 focus-within:ring-brand-500">
+                  <Icon name="search" size={17} />
+                  <input
+                    type="text"
+                    placeholder="Ingresá DNI del paciente, nombre o apellido..."
+                    value={dniBusqueda}
+                    onChange={(e) => setDniBusqueda(e.target.value)}
+                    className="outline-none text-sm w-full"
+                  />
+                  {buscandoSugerenciasPacientes && (
+                    <span className="text-xs text-slate-400 animate-spin">⟳</span>
+                  )}
+                </label>
+                <button type="submit" className="primary" disabled={buscandoPaciente}>
+                  {buscandoPaciente ? "Buscando..." : "Buscar"}
+                </button>
+              </form>
+
+              {/* Dropdown de autocompletado en vivo */}
+              {sugerenciasPacientes.length > 0 && (
+                <div className="absolute z-20 top-full left-0 mt-1 w-full rounded-xl border border-slate-200 bg-white p-1 shadow-lg max-h-60 overflow-y-auto">
+                  <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    Resultados ({sugerenciasPacientes.length})
+                  </div>
+                  {sugerenciasPacientes.map((p) => {
+                    const ini = `${p.nombre.charAt(0)}${p.apellido.charAt(0)}`.toUpperCase();
+                    return (
+                      <button
+                        key={p.id_paciente}
+                        type="button"
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors border-b last:border-b-0 border-slate-100"
+                        onClick={() => void seleccionarPacienteFicha(p)}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
+                            {ini}
+                          </span>
+                          <div>
+                            <b className="text-xs font-semibold text-slate-900 block">
+                              {p.nombre} {p.apellido}
+                            </b>
+                            <span className="text-[11px] text-slate-500">
+                              DNI {p.dni}
                             </span>
-                          </td>
-                          <td className="py-3 px-4 font-semibold text-slate-900">
-                            {t.paciente_nombre} {t.paciente_apellido}
-                            <span className="block text-xs font-normal text-slate-500">
-                              DNI {t.paciente_dni}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            Dr(a). {t.medico_nombre} {t.medico_apellido}
-                            <span className="block text-xs text-slate-500">
-                              {t.especialidad_nombre}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 font-medium text-slate-900">
-                            {formatHora(t.fecha_hora)} hs
-                          </td>
-                          <td className="py-3 px-4 text-slate-600">
-                            {formatHora(t.fecha_hora_llegada)} hs
-                          </td>
-                          <td className="py-3 px-4">
-                            {t.en_tolerancia ? (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                En tolerancia
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                Demorado (+10m)
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <Boton
-                              variante="peligro"
-                              className="w-auto text-xs py-1 px-2.5"
-                              onClick={() => setIdTurnoAusenteConfirmar(t.id_turno)}
-                            >
-                              Ausente
-                            </Boton>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </div>
+                        </div>
+                        <span className="text-xs text-brand-600 font-semibold">Seleccionar</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          </div>
-        )}
 
-        {/* PESTAÑA: PACIENTES & DNI */}
-        {pestaña === "pacientes" && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <form onSubmit={handleBuscarPaciente} className="flex items-center gap-3 w-full sm:w-96">
-                <input
-                  type="text"
-                  placeholder="Ingresá DNI del paciente..."
-                  value={dniBusqueda}
-                  onChange={(e) => setDniBusqueda(e.target.value)}
-                  className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 w-full focus:border-brand-500 focus:ring-brand-500"
-                />
-                <Boton type="submit" className="w-auto" cargando={buscandoPaciente}>
-                  Buscar
-                </Boton>
-              </form>
-
-              <Boton
-                variante="secundario"
-                className="w-auto"
-                onClick={() => setMostrarAlta(true)}
-              >
-                + Alta de Paciente
-              </Boton>
-            </div>
-
-            {/* Ficha de paciente encontrado */}
             {pacienteSeleccionado && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">
+                    <h3 className="text-lg font-bold text-slate-900">
                       {pacienteSeleccionado.nombre} {pacienteSeleccionado.apellido}
-                    </h2>
-                    <p className="text-sm text-slate-500">
+                    </h3>
+                    <p className="text-xs text-slate-500">
                       DNI: {pacienteSeleccionado.dni} · Correo: {pacienteSeleccionado.email}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div>
                     {esUsuarioRojo ? (
                       <div className="flex items-center gap-2">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                          Usuario Rojo Activo
-                        </span>
-                        <Boton
-                          variante="secundario"
-                          className="w-auto text-xs py-1 px-3 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                        <Status tone="amber">Usuario Rojo Activo</Status>
+                        <button
+                          type="button"
+                          className="secondary"
                           onClick={() => setConfirmarLevantarRojo(true)}
                         >
                           Levantar Sanción
-                        </Boton>
+                        </button>
                       </div>
                     ) : (
-                      <Boton
-                        variante="peligro"
-                        className="w-auto text-xs py-1 px-3"
+                      <button
+                        type="button"
+                        className="secondary"
                         onClick={() => setMostrarModalRojo(true)}
                       >
                         Sancionar (Usuario Rojo)
-                      </Boton>
+                      </button>
                     )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs text-slate-600">
                   <div>
-                    <span className="text-xs font-semibold text-slate-400 block">DNI</span>
-                    <span className="font-medium text-slate-900">{pacienteSeleccionado.dni}</span>
+                    <span className="font-semibold block text-slate-400">DNI</span>
+                    <span className="font-bold text-slate-900">{pacienteSeleccionado.dni}</span>
                   </div>
                   <div>
-                    <span className="text-xs font-semibold text-slate-400 block">Teléfono</span>
-                    <span className="font-medium text-slate-900">{pacienteSeleccionado.telefono || "No registrado"}</span>
+                    <span className="font-semibold block text-slate-400">Teléfono</span>
+                    <span className="font-bold text-slate-900">{pacienteSeleccionado.telefono || "No registrado"}</span>
                   </div>
                   <div>
-                    <span className="text-xs font-semibold text-slate-400 block">Email Verificado</span>
-                    <span className="font-medium text-slate-900">
-                      {pacienteSeleccionado.email_verificado ? "Sí" : "Pendiente"}
-                    </span>
+                    <span className="font-semibold block text-slate-400">Estado</span>
+                    <span className="font-bold text-slate-900">{pacienteSeleccionado.habilitado ? "Habilitado" : "Deshabilitado"}</span>
                   </div>
-                  <div>
-                    <span className="text-xs font-semibold text-slate-400 block">Estado de Cuenta</span>
-                    <span className="font-medium text-slate-900">
-                      {pacienteSeleccionado.habilitado ? "Habilitado" : "Deshabilitado"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Alta de Paciente */}
-            {mostrarAlta && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
-                  <h3 className="text-lg font-bold text-slate-900">
-                    Dar de Alta Paciente en Recepción
-                  </h3>
-                  <form onSubmit={handleCrearPaciente} className="space-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">DNI</label>
-                      <input
-                        type="text"
-                        required
-                        value={nuevoDni}
-                        onChange={(e) => setNuevoDni(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">Nombre</label>
-                      <input
-                        type="text"
-                        required
-                        value={nuevoNombre}
-                        onChange={(e) => setNuevoNombre(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">Apellido</label>
-                      <input
-                        type="text"
-                        required
-                        value={nuevoApellido}
-                        onChange={(e) => setNuevoApellido(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">Correo Electrónico</label>
-                      <input
-                        type="email"
-                        required
-                        value={nuevoEmail}
-                        onChange={(e) => setNuevoEmail(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
-                      />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-3">
-                      <Boton
-                        type="button"
-                        variante="secundario"
-                        className="w-auto text-xs"
-                        onClick={() => setMostrarAlta(false)}
-                      >
-                        Cancelar
-                      </Boton>
-                      <Boton
-                        type="submit"
-                        className="w-auto text-xs"
-                        cargando={guardandoPaciente}
-                      >
-                        Crear Paciente
-                      </Boton>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Usuario Rojo */}
-            {mostrarModalRojo && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
-                  <h3 className="text-lg font-bold text-slate-900">
-                    Sancionar Paciente (Usuario Rojo)
-                  </h3>
-                  <p className="text-xs text-slate-600">
-                    La restricción bloquea la reserva web por 30 días pero permite reservas presenciales o telefónicas.
-                  </p>
-                  <form onSubmit={handleClasificarRojo} className="space-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">Motivo</label>
-                      <textarea
-                        required
-                        rows={3}
-                        value={motivoRojo}
-                        onChange={(e) => setMotivoRojo(e.target.value)}
-                        placeholder="Ej: Inasistencias reiteradas sin aviso"
-                        className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">Días de vigencia</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={diasRojo}
-                        onChange={(e) => setDiasRojo(Number(e.target.value))}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
-                      />
-                    </div>
-                    <div className="flex justify-end gap-2 pt-3">
-                      <Boton
-                        type="button"
-                        variante="secundario"
-                        className="w-auto text-xs"
-                        onClick={() => setMostrarModalRojo(false)}
-                      >
-                        Cancelar
-                      </Boton>
-                      <Boton
-                        type="submit"
-                        variante="peligro"
-                        className="w-auto text-xs"
-                        cargando={guardandoRojo}
-                      >
-                        Aplicar Sanción
-                      </Boton>
-                    </div>
-                  </form>
                 </div>
               </div>
             )}
           </div>
-        )}
+        </section>
+      )}
 
-        {/* PESTAÑA: CANCELACIONES RÁPIDAS (RF-09) */}
-        {pestaña === "solicitudes" && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
+      {/* PESTAÑA: SOLICITUDES (<24 hs) */}
+      {pestaña === "solicitudes" && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>Solicitudes de Cancelación Rápida (&lt; 24 hs)</h2>
+              <p>Revisión y resolución de cancelaciones con poca anticipación.</p>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={cargarSolicitudes}
+              disabled={cargandoSolicitudes}
+              aria-label="Actualizar solicitudes"
+            >
+              <Icon name="refresh" />
+            </button>
+          </div>
+
+          {cargandoSolicitudes ? (
+            <div className="space-y-3 p-6">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : solicitudes.length === 0 ? (
+            <div className="empty-action">
+              <span>
+                <Icon name="check" size={28} />
+              </span>
+              <h3>No hay solicitudes pendientes</h3>
+              <p>Las cancelaciones solicitadas con menos de 24 hs aparecerán en esta sección.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 p-6">
+              {solicitudes.map((s) => (
+                <div key={s.id_solicitud} className="py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-slate-900">
+                      {s.paciente_nombre} {s.paciente_apellido} (DNI {s.paciente_dni})
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      {s.especialidad_nombre} · Dr(a). {s.medico_nombre} {s.medico_apellido}
+                    </p>
+                    <p className="text-xs text-slate-800 bg-slate-50 p-2 rounded border border-slate-200">
+                      <b>Motivo:</b> {s.motivo}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => void handleAprobarSolicitud(s.id_solicitud)}
+                    >
+                      Aprobar
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setSolicitudRechazarId(s.id_solicitud)}
+                    >
+                      Rechazar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* PESTAÑA: CIERRE DE JORNADA */}
+      {pestaña === "cierre" && (
+        <section className="panel p-8 text-center max-w-xl mx-auto space-y-4">
+          <h2>Cierre de Jornada de Atención</h2>
+          <p className="text-sm text-slate-600">
+            Al finalizar el día laboral, esta acción busca todos los turnos del día que quedaron en estado reservado y sin llegada registrada, marcándolos automáticamente como <b>AUSENTE</b>.
+          </p>
+
+          {resultadoCierre && <Alerta tipo="exito">{resultadoCierre}</Alerta>}
+
+          <div className="pt-4 flex justify-center">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setConfirmarCierre(true)}
+              disabled={ejecutandoCierre}
+            >
+              {ejecutandoCierre ? "Procesando..." : "Ejecutar Cierre de Jornada"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* MODAL ALTA DE PACIENTE */}
+      {mostrarAlta && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Dar de Alta Paciente en Recepción</h3>
+            <form onSubmit={handleCrearPaciente} className="space-y-3">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Solicitudes de Cancelación Rápida (&lt;24 hs)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Revisión y resolución de cancelaciones solicitadas con poca anticipación.
-                </p>
+                <label className="block text-xs font-semibold text-slate-700">DNI</label>
+                <input
+                  type="text"
+                  required
+                  value={nuevoDni}
+                  onChange={(e) => setNuevoDni(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+                />
               </div>
-              <Boton
-                variante="secundario"
-                className="w-auto text-xs py-1.5 px-3"
-                onClick={cargarSolicitudes}
-                disabled={cargandoSolicitudes}
-              >
-                Actualizar
-              </Boton>
-            </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Nombre</label>
+                <input
+                  type="text"
+                  required
+                  value={nuevoNombre}
+                  onChange={(e) => setNuevoNombre(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Apellido</label>
+                <input
+                  type="text"
+                  required
+                  value={nuevoApellido}
+                  onChange={(e) => setNuevoApellido(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Correo Electrónico</label>
+                <input
+                  type="email"
+                  required
+                  value={nuevoEmail}
+                  onChange={(e) => setNuevoEmail(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+                />
+              </div>
 
-            {cargandoSolicitudes ? (
-              <div className="py-8 flex justify-center">
-                <Cargando texto="Cargando solicitudes..." />
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setMostrarAlta(false)}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="primary" disabled={guardandoPaciente}>
+                  {guardandoPaciente ? "Guardando..." : "Crear Paciente"}
+                </button>
               </div>
-            ) : solicitudes.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-                No hay solicitudes de cancelación rápida pendientes.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {solicitudes.map((s) => (
-                  <div key={s.id_solicitud} className="py-4 flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <p className="font-semibold text-slate-900">
-                        {s.paciente_nombre} {s.paciente_apellido}{" "}
-                        <span className="text-xs text-slate-500 font-normal">
-                          (DNI {s.paciente_dni})
-                        </span>
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        {s.especialidad_nombre} · Dr(a). {s.medico_nombre} {s.medico_apellido} · Fecha: {s.turno_fecha_hora ? formatFechaHora(s.turno_fecha_hora) : "—"}
-                      </p>
-                      <p className="text-xs text-slate-800 bg-slate-50 p-2 rounded-lg border border-slate-200">
-                        <span className="font-semibold">Motivo:</span> {s.motivo}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Boton
-                        className="w-auto text-xs py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700"
-                        onClick={() => handleAprobarSolicitud(s.id_solicitud)}
-                      >
-                        Aprobar
-                      </Boton>
-                      <Boton
-                        variante="peligro"
-                        className="w-auto text-xs py-1.5 px-3"
-                        onClick={() => setSolicitudRechazarId(s.id_solicitud)}
-                      >
-                        Rechazar
-                      </Boton>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            </form>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* PESTAÑA: CIERRE DE JORNADA (RF-15) */}
-        {pestaña === "cierre" && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-5 max-w-xl mx-auto text-center">
-            <h2 className="text-xl font-bold text-slate-900">
-              Cierre de Jornada de Atención
-            </h2>
-            <p className="text-sm text-slate-600">
-              Al finalizar el día laboral, esta acción busca todos los turnos del día que quedaron en estado reservado y que no registraron su llegada, marcándolos automáticamente como <span className="font-semibold text-rose-600">AUSENTE</span>.
+      {/* MODAL SANCIONAR USUARIO ROJO */}
+      {mostrarModalRojo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Sancionar Paciente (Usuario Rojo)</h3>
+            <p className="text-xs text-slate-600">
+              La restricción bloquea reservas por la web pero permite reservas presenciales o telefónicas.
             </p>
-
-            {resultadoCierre && <Alerta tipo="exito">{resultadoCierre}</Alerta>}
-
-            <div className="pt-4 flex justify-center">
-              <Boton
-                variante="peligro"
-                className="w-auto shadow-md"
-                onClick={() => setConfirmarCierre(true)}
-                cargando={ejecutandoCierre}
-              >
-                Ejecutar Cierre de Jornada
-              </Boton>
-            </div>
+            <form onSubmit={handleClasificarRojo} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Motivo</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={motivoRojo}
+                  onChange={(e) => setMotivoRojo(e.target.value)}
+                  placeholder="Ej: Inasistencias reiteradas sin aviso"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Días de vigencia</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={diasRojo}
+                  onChange={(e) => setDiasRojo(Number(e.target.value))}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setMostrarModalRojo(false)}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="primary" disabled={guardandoRojo}>
+                  {guardandoRojo ? "Aplicando..." : "Aplicar Sanción"}
+                </button>
+              </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Modales de Confirmación Accesibles */}
-        <ModalConfirmacion
-          abierto={idTurnoAusenteConfirmar !== null}
-          titulo="Confirmar Ausencia"
-          mensaje="¿Confirmás que el paciente no se presentó al turno? Esta acción registrará la ausencia en el historial del paciente."
-          textoConfirmar="Marcar Ausente"
-          variante="peligro"
-          onConfirmar={ejecutarMarcarAusente}
-          onCancelar={() => setIdTurnoAusenteConfirmar(null)}
-        />
-
-        <ModalConfirmacion
-          abierto={confirmarLevantarRojo}
-          titulo="Levantar Sanción de Usuario Rojo"
-          mensaje="¿Confirmás que deseás levantar la restricción de usuario rojo para este paciente? El paciente podrá volver a reservar turnos por la web inmediatamente."
-          textoConfirmar="Levantar Sanción"
-          variante="primario"
-          onConfirmar={ejecutarLevantarRestriccion}
-          onCancelar={() => setConfirmarLevantarRojo(false)}
-        />
-
-        <ModalConfirmacion
-          abierto={confirmarCierre}
-          titulo="Confirmar Cierre de Jornada"
-          mensaje="¿Estás seguro de ejecutar el cierre de la jornada de atención? Todos los turnos de hoy que quedaron en estado reservado y sin registro de llegada se marcarán como AUSENTE."
-          textoConfirmar="Ejecutar Cierre"
-          variante="peligro"
-          cargando={ejecutandoCierre}
-          onConfirmar={ejecutarCierreJornada}
-          onCancelar={() => setConfirmarCierre(false)}
-        />
-
-        {solicitudRechazarId && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-rechazo-titulo"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
-          >
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
-              <h3 id="modal-rechazo-titulo" className="text-lg font-bold text-slate-900">
-                Rechazar Solicitud de Cancelación
-              </h3>
-              <p className="text-sm text-slate-600">
-                Por favor indicá el motivo del rechazo. El turno permanecerá en estado RESERVADO.
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void ejecutarRechazoSolicitud();
-                }}
-                className="space-y-4"
-              >
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Motivo del rechazo</label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={motivoRechazoSolicitud}
-                    onChange={(e) => setMotivoRechazoSolicitud(e.target.value)}
-                    placeholder="Ej: Solicitud fuera de término sin justificación médica de urgencia"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-brand-500 focus:ring-brand-500"
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <Boton
-                    type="button"
-                    variante="secundario"
-                    className="w-auto text-xs"
-                    onClick={() => {
-                      setSolicitudRechazarId(null);
-                      setMotivoRechazoSolicitud("");
-                    }}
-                    disabled={resolviendoSolicitud}
-                  >
-                    Cancelar
-                  </Boton>
-                  <Boton
-                    type="submit"
-                    variante="peligro"
-                    className="w-auto text-xs"
-                    cargando={resolviendoSolicitud}
-                  >
-                    Rechazar Solicitud
-                  </Boton>
-                </div>
-              </form>
-            </div>
+      {/* MODAL RECHAZO SOLICITUD */}
+      {solicitudRechazarId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Rechazar Solicitud de Cancelación</h3>
+            <p className="text-sm text-slate-600">
+              Indicá el motivo del rechazo. El turno permanecerá en estado RESERVADO.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void ejecutarRechazoSolicitud();
+              }}
+              className="space-y-4"
+            >
+              <textarea
+                required
+                rows={3}
+                value={motivoRechazoSolicitud}
+                onChange={(e) => setMotivoRechazoSolicitud(e.target.value)}
+                placeholder="Ej: Solicitud fuera de término"
+                className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setSolicitudRechazarId(null);
+                    setMotivoRechazoSolicitud("");
+                  }}
+                  disabled={resolviendoSolicitud}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="primary" disabled={resolviendoSolicitud}>
+                  Rechazar Solicitud
+                </button>
+              </div>
+            </form>
           </div>
-        )}
-      </main>
-    </div>
+        </div>
+      )}
+
+      {/* Modales de Confirmación Accesibles */}
+      <ModalConfirmacion
+        abierto={idTurnoAusenteConfirmar !== null}
+        titulo="Confirmar Ausencia"
+        mensaje="¿Confirmás que el paciente no se presentó al turno? Esta acción registrará la ausencia en el historial del paciente."
+        textoConfirmar="Marcar Ausente"
+        variante="peligro"
+        onConfirmar={ejecutarMarcarAusente}
+        onCancelar={() => setIdTurnoAusenteConfirmar(null)}
+      />
+
+      <ModalConfirmacion
+        abierto={confirmarLevantarRojo}
+        titulo="Levantar Sanción de Usuario Rojo"
+        mensaje="¿Confirmás levantar la restricción de usuario rojo para este paciente?"
+        textoConfirmar="Levantar Sanción"
+        variante="primario"
+        onConfirmar={ejecutarLevantarRestriccion}
+        onCancelar={() => setConfirmarLevantarRojo(false)}
+      />
+
+      <ModalConfirmacion
+        abierto={confirmarCierre}
+        titulo="Confirmar Cierre de Jornada"
+        mensaje="¿Estás seguro de ejecutar el cierre? Todos los turnos de hoy reservados sin llegada se marcarán como AUSENTE."
+        textoConfirmar="Ejecutar Cierre"
+        variante="peligro"
+        cargando={ejecutandoCierre}
+        onConfirmar={ejecutarCierreJornada}
+        onCancelar={() => setConfirmarCierre(false)}
+      />
+    </>
   );
 }

@@ -57,7 +57,6 @@ async def _crear_entorno_turno(
         pac_usr = await fabrica.crear(
             rol=RolUsuario.PACIENTE,
             password=PASSWORD,
-            email_verificado=True,
             nombre="Ana",
             apellido="Pérez",
         )

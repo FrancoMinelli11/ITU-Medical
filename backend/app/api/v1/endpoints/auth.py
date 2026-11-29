@@ -1,4 +1,4 @@
-"""Endpoints de identidad y sesión (RF-01, RF-03, RF-20, RF-27, RN-29, RN-30, RN-37)."""
+"""Endpoints de identidad y sesión (RF-01, RF-03, RF-21, RF-27, RN-29, RN-30, RN-37)."""
 
 from __future__ import annotations
 
@@ -19,24 +19,19 @@ from app.schemas.auth import (
     MensajeResponse,
     PrimerIngresoRequest,
     RecuperarPasswordRequest,
-    ReenviarVerificacionRequest,
     RefreshResponse,
     RegistroRequest,
     RestablecerPasswordRequest,
     UsuarioOut,
-    VerificacionResponse,
-    VerificarEmailRequest,
 )
 from app.schemas.paciente import PacienteOut
 from app.services import (
     auditoria_service,
     auth_service,
-    notificacion_service,
     paciente_service,
     password_service,
     recuperacion_service,
     refresh_service,
-    verificacion_service,
 )
 from app.services.auditoria_service import Accion
 from app.services.refresh_service import EstadoRotacion
@@ -78,52 +73,12 @@ async def registro(
     request: Request,
     session: SessionDep,
 ) -> PacienteOut:
-    """RF-01: crea la cuenta sin verificar y encola el correo de verificación.
+    """RF-01: crea la cuenta y el perfil del paciente.
 
-    El paciente puede iniciar sesión de inmediato, pero no reservar turnos hasta
-    confirmar el enlace (RN-27).
+    El correo es obligatorio y único, pero no se verifica: el paciente puede
+    iniciar sesión y reservar turnos de inmediato.
     """
-    paciente, notificacion, asunto, cuerpo = await paciente_service.registrar_web(
-        session, payload=payload, request=request
-    )
-    await notificacion_service.despachar(
-        notificacion, destinatario=paciente.email, asunto=asunto, cuerpo=cuerpo
-    )
-    return paciente
-
-
-@router.post(
-    "/verificar-email",
-    response_model=VerificacionResponse,
-    summary="Confirmar el correo desde el enlace del correo",
-)
-async def verificar_email(
-    payload: VerificarEmailRequest, request: Request, session: SessionDep
-) -> VerificacionResponse:
-    usuario = await verificacion_service.consumir(session, token=payload.token, request=request)
-    return VerificacionResponse(
-        email_verificado=usuario.email_verificado,
-        mensaje="Correo verificado. Ya podés reservar turnos.",
-    )
-
-
-@router.post(
-    "/reenviar-verificacion",
-    response_model=MensajeResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Reenviar el correo de verificación",
-)
-async def reenviar_verificacion(
-    payload: ReenviarVerificacionRequest,
-    request: Request,
-    session: SessionDep,
-    redis: RateLimitRedisDep,
-) -> MensajeResponse:
-    """Respuesta genérica siempre: no confirma si el correo existe o ya está verificado."""
-    await verificacion_service.reenviar(session, email=payload.email, redis=redis, request=request)
-    return MensajeResponse(
-        mensaje="Si el correo corresponde a una cuenta sin verificar, te enviamos un nuevo enlace."
-    )
+    return await paciente_service.registrar_web(session, payload=payload, request=request)
 
 
 @router.post(
@@ -183,7 +138,7 @@ async def login(
     usuario = await auth_service.autenticar(
         session=session,
         redis=redis_rate,
-        dni=payload.dni,
+        identificador=payload.identificador,
         password=payload.password,
         request=request,
     )

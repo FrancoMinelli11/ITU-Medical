@@ -7,9 +7,9 @@ import { problema } from "@/test/handlers";
 import { renderApp } from "@/test/render";
 import { server } from "@/test/server";
 
-async function ingresar(dni: string, password: string) {
+async function ingresar(identificador: string, password: string) {
   const usuario = userEvent.setup();
-  await usuario.type(await screen.findByLabelText("DNI"), dni);
+  await usuario.type(await screen.findByLabelText("DNI o correo"), identificador);
   await usuario.type(screen.getByLabelText("Contraseña"), password);
   await usuario.click(screen.getByRole("button", { name: /ingresar/i }));
 }
@@ -23,10 +23,25 @@ test("el login exitoso entra al inicio", async () => {
   expect(await screen.findByRole("heading", { name: /hola, ana/i })).toBeInTheDocument();
 });
 
+test("permite ingresar con correo electrónico", async () => {
+  server.use(
+    http.post("*/api/v1/auth/login", async ({ request }) => {
+      const cuerpo = (await request.json()) as { identificador: string };
+      expect(cuerpo.identificador).toBe("ana@example.com");
+      return HttpResponse.json(loginDemo());
+    }),
+  );
+
+  renderApp("/login");
+  await ingresar("ana@example.com", "Password123!");
+
+  expect(await screen.findByRole("heading", { name: /hola, ana/i })).toBeInTheDocument();
+});
+
 test("las credenciales inválidas muestran el mensaje del servidor", async () => {
   server.use(
     http.post("*/api/v1/auth/login", () =>
-      problema(401, "CREDENCIALES_INVALIDAS", "DNI o contraseña incorrectos."),
+      problema(401, "CREDENCIALES_INVALIDAS", "DNI/correo o contraseña incorrectos."),
     ),
   );
 
@@ -34,15 +49,15 @@ test("las credenciales inválidas muestran el mensaje del servidor", async () =>
   await ingresar("30111222", "Password123!");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    /dni o contraseña incorrectos/i,
+    /dni\/correo o contraseña incorrectos/i,
   );
 });
 
-test("valida el formato del DNI antes de llamar a la API", async () => {
+test("valida el formato del identificador antes de llamar a la API", async () => {
   const usuario = userEvent.setup();
   renderApp("/login");
 
-  await usuario.type(await screen.findByLabelText("DNI"), "123");
+  await usuario.type(await screen.findByLabelText("DNI o correo"), "123");
   await usuario.click(screen.getByRole("button", { name: /ingresar/i }));
 
   expect(await screen.findByText(/ingresá un dni de 7 u 8 dígitos/i)).toBeInTheDocument();

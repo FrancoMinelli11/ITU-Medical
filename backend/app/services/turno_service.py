@@ -7,7 +7,7 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from starlette.requests import Request
@@ -195,16 +195,7 @@ async def reservar_web(
     request: Request | None = None,
 ) -> TurnoResponse:
     """Reserva de turno realizada por un paciente desde la web (RF-05, RF-06, RF-25, CU-03)."""
-    # 1. Validar email verificado (P-32, RF-05)
-    if not usuario_paciente.email_verificado:
-        raise ApiError(
-            403,
-            "EMAIL_NO_VERIFICADO",
-            "Correo no verificado",
-            "Tenés que verificar tu correo electrónico para poder reservar turnos.",
-        )
-
-    # 2. Validar que no sea Usuario rojo (RN-21, P-25)
+    # 1. Validar que no sea Usuario rojo (RN-21, P-25)
     if await es_usuario_rojo(session, usuario_paciente.id_usuario):
         raise ApiError(
             403,
@@ -214,18 +205,18 @@ async def reservar_web(
             "Por favor solicitá tu turno en recepción.",
         )
 
-    # 3. Rate limiting: 10 reservas por hora por paciente (RN-37)
+    # 2. Rate limiting: 10 reservas por hora por paciente (RN-37)
     limiter = RateLimiter(redis, prefijo="booking:paciente", limite=settings.rate_limit_booking)
     await verificar_limites((limiter, str(usuario_paciente.id_usuario)))
 
-    # 4. Obtener paciente
+    # 3. Obtener paciente
     paciente = await session.scalar(
         select(Paciente).where(Paciente.id_usuario == usuario_paciente.id_usuario)
     )
     if paciente is None:
         raise ApiError(*PACIENTE_NO_ENCONTRADO)
 
-    # 5. Validar fecha en futuro y horizonte de reserva
+    # 4. Validar fecha en futuro y horizonte de reserva
     fecha_utc = to_utc(datos.fecha_hora)
     ahora = now_utc()
     if fecha_utc < ahora:
@@ -253,10 +244,10 @@ async def reservar_web(
     duracion = _validar_horario_agenda(horarios, fecha_utc)
     fin_utc = fecha_utc + timedelta(minutes=duracion)
 
-    # 7. Validar bloqueos de agenda
+    # 6. Validar bloqueos de agenda
     await _validar_bloqueos(session, datos.id_medico, fecha_utc, fin_utc)
 
-    # 8. Insertar Turno con manejo de concurrencia y exclusion constraints
+    # 7. Insertar Turno con manejo de concurrencia y exclusion constraints
     turno = Turno(
         id_paciente=paciente.id_paciente,
         id_medico=medico.id_medico,
@@ -269,7 +260,7 @@ async def reservar_web(
 
     try:
         await session.flush()
-    except IntegrityError as exc:
+    except (IntegrityError, DBAPIError) as exc:
         await session.rollback()
         error_msg = str(exc)
         if "ex_turno_medico" in error_msg:
@@ -285,6 +276,13 @@ async def reservar_web(
                 "TURNO_SOLAPADO_PACIENTE",
                 "Turno superpuesto",
                 "Ya tenés otro turno reservado en ese mismo horario.",
+            ) from exc
+        if "deadlock" in error_msg.lower():
+            raise ApiError(
+                409,
+                "TURNO_OCUPADO",
+                "Horario no disponible",
+                "El profesional ya tiene un turno reservado en ese horario.",
             ) from exc
         raise ApiError(
             409,
@@ -397,7 +395,7 @@ async def reservar_recepcion(
 
     try:
         await session.flush()
-    except IntegrityError as exc:
+    except (IntegrityError, DBAPIError) as exc:
         await session.rollback()
         error_msg = str(exc)
         if "ex_turno_medico" in error_msg:
@@ -413,6 +411,13 @@ async def reservar_recepcion(
                 "TURNO_SOLAPADO_PACIENTE",
                 "Turno superpuesto",
                 "El paciente ya tiene otro turno reservado en ese mismo horario.",
+            ) from exc
+        if "deadlock" in error_msg.lower():
+            raise ApiError(
+                409,
+                "TURNO_OCUPADO",
+                "Horario no disponible",
+                "El profesional ya tiene un turno reservado en ese horario.",
             ) from exc
         raise ApiError(
             409,

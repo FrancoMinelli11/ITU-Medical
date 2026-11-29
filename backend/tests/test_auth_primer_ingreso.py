@@ -32,7 +32,7 @@ async def test_login_con_password_temporal(client, sesion, fabrica) -> None:
 
     assert datos["debe_cambiar_password"] is True
     assert datos["usuario"]["rol"] == "RECEPCIONISTA"
-    assert datos["usuario"]["email_verificado"] is True
+    assert "email_verificado" not in datos["usuario"]
 
 
 async def test_me_responde_200_con_el_flag(client, sesion, fabrica) -> None:

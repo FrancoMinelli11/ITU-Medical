@@ -66,8 +66,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [refrescar]);
 
   const login = useCallback(
-    async (dni: string, password: string): Promise<LoginResponse> => {
-      const datos = await authApi.login({ dni, password });
+    async (identificador: string, password: string): Promise<LoginResponse> => {
+      const datos = await authApi.login({ identificador, password });
       guardarSesion(datos.access_token, datos.usuario);
       return datos;
     },

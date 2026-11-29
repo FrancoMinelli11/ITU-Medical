@@ -20,7 +20,7 @@ async def test_login_exitoso(client, fabrica) -> None:
 
     respuesta = await client.post(
         "/api/v1/auth/login",
-        json={"dni": usuario.dni, "password": PASSWORD},
+        json={"identificador": usuario.dni, "password": PASSWORD},
         headers={"X-Request-ID": "prueba-auditoria-1"},
     )
     assert respuesta.status_code == 200
@@ -40,7 +40,9 @@ async def test_login_exitoso(client, fabrica) -> None:
 async def test_login_fallido_con_dni_conocido(client, fabrica) -> None:
     usuario = await fabrica.crear(password=PASSWORD)
 
-    await client.post("/api/v1/auth/login", json={"dni": usuario.dni, "password": "Otra12345!"})
+    await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": "Otra12345!"}
+    )
 
     filas = await _auditorias()
     assert [fila.accion for fila in filas] == ["LOGIN_FALLIDO"]
@@ -49,7 +51,9 @@ async def test_login_fallido_con_dni_conocido(client, fabrica) -> None:
 
 
 async def test_login_fallido_con_dni_inexistente(client) -> None:
-    await client.post("/api/v1/auth/login", json={"dni": "29999999", "password": PASSWORD})
+    await client.post(
+        "/api/v1/auth/login", json={"identificador": "29999999", "password": PASSWORD}
+    )
 
     filas = await _auditorias()
     assert [fila.accion for fila in filas] == ["LOGIN_FALLIDO"]

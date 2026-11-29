@@ -23,7 +23,6 @@ from app.db.models.usuario import Usuario
 logger = structlog.get_logger(__name__)
 settings = get_settings()
 
-ENLACE_VERIFICACION = "verificar-email"
 ENLACE_RECUPERACION = "restablecer-password"
 
 
@@ -58,21 +57,6 @@ def _pie() -> str:
 
 def saludo(usuario: Usuario) -> str:
     return f"Hola {usuario.nombre}:"
-
-
-def cuerpo_verificacion(usuario: Usuario, token: str) -> tuple[str, str]:
-    """Asunto y cuerpo del correo de verificación (RF-20, CU-11)."""
-    enlace = f"{settings.frontend_url}/{ENLACE_VERIFICACION}?token={token}"
-    asunto = "Verificá tu correo para reservar turnos"
-    cuerpo = (
-        f"{saludo(usuario)}\n\n"
-        "Gracias por registrarte. Para poder reservar turnos necesitás verificar "
-        "tu correo electrónico.\n\n"
-        f"Confirmá tu correo acá: {enlace}\n\n"
-        "El enlace es de un solo uso y vence en 24 horas."
-        f"{_pie()}"
-    )
-    return asunto, cuerpo
 
 
 def cuerpo_recuperacion(usuario: Usuario, token: str) -> tuple[str, str]:
@@ -204,6 +188,7 @@ async def despachar(
             asunto,
             cuerpo,
         )
+        logger.info("notificacion_encolada", id_notificacion=str(notificacion.id_notificacion))
         return True
     except Exception:
         logger.exception(

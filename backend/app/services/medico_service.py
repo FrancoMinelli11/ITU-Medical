@@ -165,7 +165,6 @@ async def crear(session: AsyncSession, *, payload: MedicoCreate, request: Reques
         rol=RolUsuario.MEDICO,
         nombre=payload.nombre,
         apellido=payload.apellido,
-        email_verificado=True,
         debe_cambiar_password=debe_cambiar,
         habilitado=True,
     )

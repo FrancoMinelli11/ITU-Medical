@@ -29,7 +29,6 @@ const ADMIN: Usuario = {
   nombre: "Ada",
   apellido: "Admin",
   rol: "ADMINISTRADOR",
-  email_verificado: true,
   debe_cambiar_password: false,
   ultimo_login: null,
 };
