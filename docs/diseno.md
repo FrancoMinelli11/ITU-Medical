@@ -214,6 +214,9 @@ real del rechazo (`USUARIO_INEXISTENTE`, `PASSWORD_INCORRECTA`,
 - El fallo de SMTP no revierte la operación de negocio.
 - `RECORDATORIO_24H` solo se crea si el turno tiene al menos 23 h 30 min de
   anticipación.
+- El worker de correo (`arq:queue`) y el scheduler de cron
+  (`arq:queue:scheduler`) usan **colas separadas**: el scheduler no debe consumir
+  jobs de `enviar_email`, porque no registra esa función y el job fallaría.
 
 Implementado en H2.2:
 

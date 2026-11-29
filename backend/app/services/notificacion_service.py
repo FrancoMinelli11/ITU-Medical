@@ -188,6 +188,9 @@ async def despachar(
             asunto,
             cuerpo,
         )
+        logger.info(
+            "notificacion_encolada", id_notificacion=str(notificacion.id_notificacion)
+        )
         return True
     except Exception:
         logger.exception(

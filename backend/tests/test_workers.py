@@ -7,12 +7,11 @@ entra en crash loop dentro de docker compose.
 """
 
 import pytest
-from arq.connections import RedisSettings
-from arq.worker import get_kwargs
-
 from app.core.config import get_settings
 from app.workers.arq_settings import WorkerSettings as SettingsWorker
 from app.workers.scheduler import WorkerSettings as SchedulerWorker
+from arq.connections import RedisSettings
+from arq.worker import get_kwargs
 
 CONFIGURACIONES = [SettingsWorker, SchedulerWorker]
 
@@ -36,3 +35,11 @@ def test_scheduler_registra_su_cron() -> None:
     nombres = {funcion.__name__ for funcion in argumentos["functions"]}
     assert "recordatorios" in nombres
     assert argumentos["cron_jobs"]
+
+
+def test_scheduler_no_consume_los_jobs_de_correo() -> None:
+    """El worker de correo y el scheduler deben usar colas distintas."""
+    scheduler = get_kwargs(SchedulerWorker)["queue_name"]
+    worker = get_kwargs(SettingsWorker).get("queue_name", "arq:queue")
+    assert scheduler == "arq:queue:scheduler"
+    assert scheduler != worker
