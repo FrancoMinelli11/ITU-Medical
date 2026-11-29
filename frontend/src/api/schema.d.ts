@@ -1041,10 +1041,7 @@ export interface components {
         MedicoCreate: {
             /** Dni */
             dni: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Nombre */
             nombre: string;
@@ -1191,10 +1188,7 @@ export interface components {
         PacienteCreate: {
             /** Dni */
             dni: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Nombre */
             nombre: string;
@@ -1291,10 +1285,7 @@ export interface components {
          * @description RF-21: el par correo + DNI se pide junto (respuesta genérica siempre).
          */
         RecuperarPasswordRequest: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Dni */
             dni: string;
@@ -1319,10 +1310,7 @@ export interface components {
         RegistroRequest: {
             /** Dni */
             dni: string;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Password */
             password: string;

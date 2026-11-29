@@ -11,7 +11,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    EmailStr,
     Field,
     field_validator,
 )
@@ -22,13 +21,20 @@ from app.db.models.enums import RolUsuario
 settings = get_settings()
 
 DNI_PATTERN = r"^\d{7,8}$"
-# Para login alcanza con una forma de correo; no se exige un dominio público
-# porque el seed y los entornos internos usan dominios como `turnos.local`.
+# No se exige un dominio público: el seed y los entornos internos usan
+# dominios como `turnos.local`. El formato alcanza para validar el dato de
+# contacto y el identificador de login.
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
-EmailNormalizado = Annotated[
-    EmailStr, AfterValidator(lambda valor: valor.strip().lower())
-]
+
+def normalizar_email(valor: str) -> str:
+    valor = valor.strip().lower()
+    if not re.fullmatch(EMAIL_PATTERN, valor):
+        raise ValueError("Ingresá un correo electrónico válido.")
+    return valor
+
+
+EmailNormalizado = Annotated[str, AfterValidator(normalizar_email)]
 
 
 def validar_password_fuerte(valor: str) -> str:
@@ -72,9 +78,7 @@ class LoginRequest(BaseModel):
     @classmethod
     def _normalizar_identificador(cls, valor: str) -> str:
         if "@" in valor:
-            if not re.fullmatch(EMAIL_PATTERN, valor):
-                raise ValueError("Ingresá un correo electrónico válido.")
-            return valor.lower()
+            return normalizar_email(valor)
         if not re.fullmatch(DNI_PATTERN, valor):
             raise ValueError("Ingresá un DNI de 7 u 8 dígitos.")
         return valor

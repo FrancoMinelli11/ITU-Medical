@@ -25,7 +25,7 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
   - Portal de Administración: gestión de los horarios de atención de todos los profesionales (días, franjas y duración de turno) desde `/admin`.
   - Navegación responsive por roles, guard de rutas, manejo de errores RFC 7807 y suite de pruebas con MSW.
 - **Pruebas y CI**:
-  - 221 tests backend en `pytest` (100% passing).
+  - 222 tests backend en `pytest` (100% passing).
   - 55 tests frontend en `vitest` (100% passing).
   - GitHub Actions CI verde en todos los builds, verificaciones y tests.
 

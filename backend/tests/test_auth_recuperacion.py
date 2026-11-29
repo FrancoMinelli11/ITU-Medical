@@ -67,6 +67,18 @@ async def test_solicitud_con_par_valido(client, fabrica, buzon) -> None:
         assert "RECUPERACION_SOLICITADA" in {fila.accion for fila in acciones}
 
 
+async def test_solicitud_con_dominio_interno(client, fabrica, buzon) -> None:
+    """Los usuarios del seed usan `@turnos.local`; la recuperación debe aceptarlos."""
+    usuario = await _crear_usuario(
+        fabrica, email="interno@turnos.local", dni="30555777", nombre="Interno"
+    )
+
+    respuesta = await _solicitar(client, usuario.email, usuario.dni)
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert len(buzon.de(usuario.email, buzon.ASUNTO_RECUPERACION)) == 1
+
+
 async def test_par_inexistente_respuesta_generica(client, fabrica, buzon) -> None:
     """P-34: misma respuesta, sin correo y sin token."""
     usuario = await _crear_usuario(fabrica, email="otro@example.com")
