@@ -29,9 +29,13 @@ async def test_cambiar_password_ok(client, sesion, fabrica) -> None:
 
     assert respuesta.status_code == 204, respuesta.text
 
-    viejo = await client.post("/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD})
+    viejo = await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": PASSWORD}
+    )
     assert viejo.status_code == 401
-    nuevo = await client.post("/api/v1/auth/login", json={"identificador": usuario.dni, "password": NUEVA})
+    nuevo = await client.post(
+        "/api/v1/auth/login", json={"identificador": usuario.dni, "password": NUEVA}
+    )
     assert nuevo.status_code == 200
 
     async with SessionLocal() as session:

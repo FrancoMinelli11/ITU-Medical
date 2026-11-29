@@ -13,8 +13,9 @@ Create Date: 2026-11-28
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision: str = "20261128_0002"
 down_revision: str | None = "20261113_0001"
@@ -25,9 +26,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     # 1. Agregar el almacenamiento de recuperación y conservar el último token
     #    vigente de cada usuario antes de borrar la tabla.
-    op.add_column(
-        "usuario", sa.Column("reset_token_hash", sa.String(length=128), nullable=True)
-    )
+    op.add_column("usuario", sa.Column("reset_token_hash", sa.String(length=128), nullable=True))
     op.add_column(
         "usuario",
         sa.Column("reset_token_expiracion", sa.DateTime(timezone=True), nullable=True),
@@ -56,9 +55,7 @@ def upgrade() -> None:
         WHERE u.id_usuario = r.id_usuario
         """
     )
-    op.create_unique_constraint(
-        "uq_usuario_reset_token_hash", "usuario", ["reset_token_hash"]
-    )
+    op.create_unique_constraint("uq_usuario_reset_token_hash", "usuario", ["reset_token_hash"])
 
     # 2. Eliminar la verificación de correo y las tablas auxiliares.
     op.drop_table("verificacion_email")
@@ -96,9 +93,7 @@ def downgrade() -> None:
             nullable=False,
         ),
         sa.Column("fecha_expiracion", sa.DateTime(timezone=True), nullable=False),
-        sa.Column(
-            "usado", sa.Boolean(), server_default=sa.text("false"), nullable=False
-        ),
+        sa.Column("usado", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.ForeignKeyConstraint(
             ["id_usuario"], ["usuario.id_usuario"], name="fk_verificacion_usuario"
         ),
@@ -124,9 +119,7 @@ def downgrade() -> None:
             nullable=False,
         ),
         sa.Column("fecha_expiracion", sa.DateTime(timezone=True), nullable=False),
-        sa.Column(
-            "usado", sa.Boolean(), server_default=sa.text("false"), nullable=False
-        ),
+        sa.Column("usado", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.ForeignKeyConstraint(
             ["id_usuario"], ["usuario.id_usuario"], name="fk_recuperacion_usuario"
         ),

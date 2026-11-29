@@ -103,9 +103,7 @@ async def test_clasificar_usuario_rojo_ok(
 ) -> None:
     """P-24, RF-16, RN-20: Recepción clasifica a paciente como Usuario rojo (30 días)."""
     recep = await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
-    paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente_user = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
             select(Paciente.id_paciente).where(Paciente.id_usuario == paciente_user.id_usuario)
@@ -153,9 +151,7 @@ async def test_clasificar_usuario_rojo_duplicada_rechazada(
 ) -> None:
     """Rechaza segunda restricción si ya hay una activa vigente (409 USUARIO_YA_RESTRINGIDO)."""
     recep = await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
-    paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente_user = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
             select(Paciente.id_paciente).where(Paciente.id_usuario == paciente_user.id_usuario)
@@ -184,9 +180,7 @@ async def test_reserva_web_rechazada_y_recepcion_permitida(
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
     recep = await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
 
-    paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente_user = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
             select(Paciente.id_paciente).where(Paciente.id_usuario == paciente_user.id_usuario)
@@ -238,9 +232,7 @@ async def test_restriccion_vencida_permite_reserva_sin_cron(
     admin = await _admin_user(fabrica, sesion)
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
 
-    paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente_user = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
             select(Paciente.id_paciente).where(Paciente.id_usuario == paciente_user.id_usuario)
@@ -282,9 +274,7 @@ async def test_restriccion_vencida_permite_reserva_sin_cron(
 async def test_levantar_restriccion_administrativa(client: Any, sesion: Any, fabrica: Any) -> None:
     """Recepción levanta anticipadamente una restricción de Usuario rojo."""
     recep = await _crear_staff(fabrica, sesion, RolUsuario.RECEPCIONISTA)
-    paciente_user = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente_user = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     async with SessionLocal() as db:
         id_paciente = await db.scalar(
             select(Paciente.id_paciente).where(Paciente.id_usuario == paciente_user.id_usuario)

@@ -78,9 +78,7 @@ async def registro(
     El correo es obligatorio y único, pero no se verifica: el paciente puede
     iniciar sesión y reservar turnos de inmediato.
     """
-    return await paciente_service.registrar_web(
-        session, payload=payload, request=request
-    )
+    return await paciente_service.registrar_web(session, payload=payload, request=request)
 
 
 @router.post(
@@ -125,9 +123,7 @@ async def restablecer_password(
         password=payload.password,
         request=request,
     )
-    return MensajeResponse(
-        mensaje="Contraseña actualizada. Iniciá sesión con la nueva."
-    )
+    return MensajeResponse(mensaje="Contraseña actualizada. Iniciá sesión con la nueva.")
 
 
 @router.post("/login", response_model=LoginResponse, summary="Iniciar sesión")
@@ -147,9 +143,7 @@ async def login(
         request=request,
     )
 
-    refresh_token, family_id = await refresh_service.crear_sesion(
-        redis_refresh, usuario.id_usuario
-    )
+    refresh_token, family_id = await refresh_service.crear_sesion(redis_refresh, usuario.id_usuario)
     access_token = create_access_token(
         usuario.id_usuario, {"rol": usuario.rol.value, "sid": family_id}
     )
@@ -165,9 +159,7 @@ async def login(
     )
 
 
-@router.post(
-    "/refresh", response_model=RefreshResponse, summary="Renovar el token de acceso"
-)
+@router.post("/refresh", response_model=RefreshResponse, summary="Renovar el token de acceso")
 async def refresh(
     request: Request,
     response: Response,

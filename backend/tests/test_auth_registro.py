@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import select
+
 from app.db.models.auditoria import Auditoria
 from app.db.models.paciente import Paciente
 from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
-from sqlalchemy import select
 
 PASSWORD = "Password123!"
 REGISTRO = {
@@ -111,13 +112,9 @@ async def test_registro_normaliza_el_correo(client) -> None:
     ],
     ids=["corta", "sin_numero", "sin_letra", "demasiado_larga"],
 )
-async def test_registro_password_debil_es_400(
-    client, password: str, motivo: str
-) -> None:
+async def test_registro_password_debil_es_400(client, password: str, motivo: str) -> None:
     """P-31 / RN-28: se valida en el schema y sale como cualquier otro 400."""
-    respuesta = await client.post(
-        "/api/v1/auth/registro", json={**REGISTRO, "password": password}
-    )
+    respuesta = await client.post("/api/v1/auth/registro", json={**REGISTRO, "password": password})
 
     assert respuesta.status_code == 400, motivo
     problema = respuesta.json()
@@ -131,18 +128,14 @@ async def test_registro_password_debil_es_400(
     ids=["seis_digitos", "nueve_digitos", "con_letras"],
 )
 async def test_registro_dni_invalido_es_400(client, dni: str) -> None:
-    respuesta = await client.post(
-        "/api/v1/auth/registro", json={**REGISTRO, "dni": dni}
-    )
+    respuesta = await client.post("/api/v1/auth/registro", json={**REGISTRO, "dni": dni})
 
     assert respuesta.status_code == 400
     assert respuesta.json()["errors"][0]["field"] == "body.dni"
 
 
 async def test_registro_nombre_vacio_es_400(client) -> None:
-    respuesta = await client.post(
-        "/api/v1/auth/registro", json={**REGISTRO, "nombre": "   "}
-    )
+    respuesta = await client.post("/api/v1/auth/registro", json={**REGISTRO, "nombre": "   "})
 
     assert respuesta.status_code == 400
     campos = {error["field"] for error in respuesta.json()["errors"]}

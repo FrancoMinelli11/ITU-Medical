@@ -6,6 +6,9 @@ import socket
 from uuid import UUID
 
 import pytest
+from arq import Retry
+from sqlalchemy import select
+
 from app.core.config import get_settings
 from app.db.models.enums import EstadoNotificacion, TipoNotificacion
 from app.db.models.notificacion import Notificacion
@@ -14,8 +17,6 @@ from app.db.session import SessionLocal
 from app.services import email_service, notificacion_service
 from app.workers import notificaciones
 from app.workers.notificaciones import enviar_email
-from arq import Retry
-from sqlalchemy import select
 
 settings = get_settings()
 PASSWORD = "Password123!"
@@ -143,9 +144,7 @@ async def test_el_fallo_de_encolado_no_aborta_la_operacion(
 
     async with SessionLocal() as session:
         notificacion = await session.scalar(
-            select(Notificacion).where(
-                Notificacion.id_usuario_destinatario == usuario.id_usuario
-            )
+            select(Notificacion).where(Notificacion.id_usuario_destinatario == usuario.id_usuario)
         )
         assert notificacion is not None
         assert notificacion.estado == EstadoNotificacion.PENDIENTE

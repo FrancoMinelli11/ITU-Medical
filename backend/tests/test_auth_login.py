@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import select
+
 from app.core import security
 from app.db.models.auditoria import Auditoria
 from app.db.models.enums import RolUsuario
 from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
-from sqlalchemy import select
 
 PASSWORD = "Password123!"
 
@@ -130,17 +131,13 @@ async def test_cuenta_deshabilitada(client, fabrica) -> None:
 
     async with SessionLocal() as session:
         acciones = (
-            await session.scalars(
-                select(Auditoria).where(Auditoria.accion == "LOGIN_FALLIDO")
-            )
+            await session.scalars(select(Auditoria).where(Auditoria.accion == "LOGIN_FALLIDO"))
         ).all()
     assert len(acciones) == 1
     assert acciones[0].datos_despues["motivo"] == "CUENTA_DESHABILITADA"
 
 
-async def test_login_inexistente_tambien_ejecuta_argon2(
-    client, fabrica, monkeypatch
-) -> None:
+async def test_login_inexistente_tambien_ejecuta_argon2(client, fabrica, monkeypatch) -> None:
     """C1: el camino "identificador inexistente" verifica contra el hash dummy.
 
     Se espía `verify_password` en lugar de medir tiempos: un assert de reloj es

@@ -60,23 +60,17 @@ async def autenticar(
     # el cupo alternando DNI y correo. Para identificadores inexistentes se usa
     # un hash estable.
     clave_cuenta = (
-        str(usuario.id_usuario)
-        if usuario is not None
-        else f"ident:{sha256_hex(identificador)}"
+        str(usuario.id_usuario) if usuario is not None else f"ident:{sha256_hex(identificador)}"
     )
     limite_cuenta = RateLimiter(
         redis, prefijo="login:cuenta", limite=settings.rate_limit_login_cuenta
     )
-    limite_ip = RateLimiter(
-        redis, prefijo="login:ip", limite=settings.rate_limit_login_ip
-    )
+    limite_ip = RateLimiter(redis, prefijo="login:ip", limite=settings.rate_limit_login_ip)
 
     # P-36: el bloqueo se evalúa antes de tocar argon2id.
     await verificar_limites((limite_cuenta, clave_cuenta), (limite_ip, ip))
 
-    correcta = verify_password_or_dummy(
-        password, usuario.password_hash if usuario else None
-    )
+    correcta = verify_password_or_dummy(password, usuario.password_hash if usuario else None)
 
     async def registrar_fallo(motivo: str) -> None:
         await limite_cuenta.registrar(clave_cuenta)

@@ -7,12 +7,13 @@ la ventana se borra la clave en Redis.
 
 from __future__ import annotations
 
+from redis.asyncio import Redis
+from sqlalchemy import select
+
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimiter
 from app.db.models.auditoria import Auditoria
 from app.db.session import SessionLocal
-from redis.asyncio import Redis
-from sqlalchemy import select
 
 settings = get_settings()
 PASSWORD = "Password123!"
@@ -59,9 +60,7 @@ async def test_login_cuenta_bloqueo(client, fabrica) -> None:
     # El 429 no cuenta como intento nuevo: quedaron 5 fallos auditados.
     async with SessionLocal() as session:
         fallos = (
-            await session.scalars(
-                select(Auditoria).where(Auditoria.accion == "LOGIN_FALLIDO")
-            )
+            await session.scalars(select(Auditoria).where(Auditoria.accion == "LOGIN_FALLIDO"))
         ).all()
     assert len(fallos) == 5
 

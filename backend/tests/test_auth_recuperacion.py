@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from sqlalchemy import select, update
+
 from app.core.security import sha256_hex
 from app.core.timezone import now_utc
 from app.db.models.auditoria import Auditoria
@@ -11,17 +13,16 @@ from app.db.models.enums import EstadoNotificacion, TipoNotificacion
 from app.db.models.notificacion import Notificacion
 from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
-from sqlalchemy import select, update
 
 PASSWORD = "Password123!"
 NUEVA = "NuevaClave456!"
-GENERICO = "Si los datos coinciden con una cuenta, te enviamos un correo para restablecer la contraseña."
+GENERICO = (
+    "Si los datos coinciden con una cuenta, te enviamos un correo para restablecer la contraseña."
+)
 
 
 async def _solicitar(client, email: str, dni: str):
-    return await client.post(
-        "/api/v1/auth/recuperar-password", json={"email": email, "dni": dni}
-    )
+    return await client.post("/api/v1/auth/recuperar-password", json={"email": email, "dni": dni})
 
 
 async def _restablecer(client, token: str, password: str):
@@ -55,9 +56,7 @@ async def test_solicitud_con_par_valido(client, fabrica, buzon) -> None:
         assert fila.reset_token_expiracion - now_utc() > timedelta(minutes=50)
 
         notificacion = await session.scalar(
-            select(Notificacion).where(
-                Notificacion.id_usuario_destinatario == usuario.id_usuario
-            )
+            select(Notificacion).where(Notificacion.id_usuario_destinatario == usuario.id_usuario)
         )
         assert notificacion is not None
         assert notificacion.tipo == TipoNotificacion.RECUPERACION_PASSWORD
@@ -103,9 +102,7 @@ async def test_correo_inexistente_respuesta_generica(client, buzon) -> None:
 
 
 async def test_usuario_deshabilitado_no_recibe_correo(client, fabrica, buzon) -> None:
-    usuario = await _crear_usuario(
-        fabrica, email="inactivo@example.com", habilitado=False
-    )
+    usuario = await _crear_usuario(fabrica, email="inactivo@example.com", habilitado=False)
 
     respuesta = await _solicitar(client, usuario.email, usuario.dni)
 
@@ -138,9 +135,7 @@ async def test_restablecer_ok(client, fabrica, buzon) -> None:
         fila = await session.get(Usuario, usuario.id_usuario)
         assert fila is not None
         assert fila.reset_token_usado is True
-        acciones = [
-            fila.accion for fila in (await session.scalars(select(Auditoria))).all()
-        ]
+        acciones = [fila.accion for fila in (await session.scalars(select(Auditoria))).all()]
         assert "RECUPERACION_CONSUMIDA" in acciones
 
 
@@ -251,9 +246,7 @@ async def test_restablecer_revoca_las_sesiones(client, sesion, fabrica, buzon) -
 
     assert (await _restablecer(client, token, NUEVA)).status_code == 200
 
-    renovacion = await client.post(
-        "/api/v1/auth/refresh", headers={"X-CSRF-Token": sesion.csrf}
-    )
+    renovacion = await client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": sesion.csrf})
 
     assert renovacion.status_code == 401
     assert renovacion.json()["code"] == "SESION_INVALIDA"

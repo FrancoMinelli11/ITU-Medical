@@ -116,18 +116,13 @@ async def restablecer(
             "TOKEN_USADO",
             "Este enlace ya se usó. Pedí uno nuevo si no cambiaste la contraseña.",
         )
-    if (
-        usuario.reset_token_expiracion is None
-        or usuario.reset_token_expiracion <= now_utc()
-    ):
+    if usuario.reset_token_expiracion is None or usuario.reset_token_expiracion <= now_utc():
         raise _token_invalido(
             "TOKEN_EXPIRADO",
             "El enlace venció. Pedí uno nuevo desde el inicio de sesión.",
         )
     if not usuario.habilitado:
-        raise _token_invalido(
-            "TOKEN_INVALIDO", "El enlace no corresponde a una cuenta activa."
-        )
+        raise _token_invalido("TOKEN_INVALIDO", "El enlace no corresponde a una cuenta activa.")
     if verify_password(password, usuario.password_hash):
         raise ApiError(
             400,

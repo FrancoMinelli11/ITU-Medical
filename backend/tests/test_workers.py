@@ -7,11 +7,12 @@ entra en crash loop dentro de docker compose.
 """
 
 import pytest
+from arq.connections import RedisSettings
+from arq.worker import get_kwargs
+
 from app.core.config import get_settings
 from app.workers.arq_settings import WorkerSettings as SettingsWorker
 from app.workers.scheduler import WorkerSettings as SchedulerWorker
-from arq.connections import RedisSettings
-from arq.worker import get_kwargs
 
 CONFIGURACIONES = [SettingsWorker, SchedulerWorker]
 

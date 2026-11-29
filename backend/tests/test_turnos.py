@@ -20,6 +20,8 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from sqlalchemy import select
+
 from app.core.timezone import LOCAL_TZ, now_utc, to_local
 from app.db.models.bloqueo_agenda import BloqueoAgenda
 from app.db.models.enums import RolUsuario
@@ -27,7 +29,6 @@ from app.db.models.restriccion_usuario import RestriccionUsuario
 from app.db.models.turno import Turno
 from app.db.models.usuario import Usuario
 from app.db.session import SessionLocal
-from sqlalchemy import select
 from tests.conftest import SesionAuth
 
 PASSWORD = "Password123!"
@@ -236,9 +237,7 @@ async def test_reserva_solapada_mismo_paciente_distintos_medicos_falla(
     id_medico1 = await _crear_medico_con_agenda(client, sesion_admin, fabrica)
     id_medico2 = await _crear_medico_con_agenda(client, sesion_admin, fabrica)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     await sesion.login(paciente.dni, PASSWORD)
 
     slot = _calcular_slot_futuro(dias=2, hora=11, minuto=0)
@@ -299,9 +298,7 @@ async def test_reserva_web_usuario_rojo_rechazada(client: Any, sesion: Any, fabr
     admin = await _admin_user(fabrica, sesion)
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
 
     # Aplicar restricción de Usuario rojo activa
     async with SessionLocal() as db:
@@ -349,9 +346,7 @@ async def test_reserva_fuera_de_agenda_o_bloqueada_rechazada(
     admin = await _admin_user(fabrica, sesion)
     id_medico = await _crear_medico_con_agenda(client, sesion, fabrica)
 
-    paciente = await fabrica.crear(
-        rol=RolUsuario.PACIENTE, password=PASSWORD
-    )
+    paciente = await fabrica.crear(rol=RolUsuario.PACIENTE, password=PASSWORD)
     await sesion.login(paciente.dni, PASSWORD)
 
     # 1. Horario fuera de agenda (16:00 hs, médico atiende solo de 08:00 a 14:00)
