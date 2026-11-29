@@ -96,7 +96,13 @@ Servicios:
 | API / Swagger | http://localhost:8000/docs |
 | Frontend | http://localhost:5173 |
 | Mailpit | http://localhost:8025 |
+| Adminer (base de datos) | http://localhost:8080 |
 | PostgreSQL | `localhost:5433` (mapeado a 5432 interno) |
+
+Adminer viene con el servidor `db` precargado: en **Sistema** elegí `PostgreSQL`
+(aparece MySQL por defecto), usuario `postgres`, contraseña `postgres` y base
+`turnos`. El puerto del host se cambia con `ADMINER_PORT`. Es una herramienta
+solo para desarrollo: no se expone en producción.
 
 `DB_PORT` define el puerto del host: el valor por defecto es **5433** porque en
 este host de desarrollo `5432` lo ocupa un PostgreSQL nativo. El puerto interno
