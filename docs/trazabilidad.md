@@ -164,6 +164,18 @@ tests de las páginas cubren el mensaje local y los del backend el `400 VALIDACI
 | P-39 (detección de turnos y despacho a 24 horas) | — | `test_scheduler_recordatorio.py::test_envio_recordatorio_24hs_ok` |
 | P-44 (zona horaria America/Argentina/Buenos_Aires en reglas y presentación) | `app/core/timezone.py` (`to_local`, `to_utc`, `LOCAL_TZ`) | `test_zona_horaria.py` |
 
+### H10 — administración de cuentas
+
+| Requisito | Implementación | Test |
+|---|---|---|
+| §5.4 (listar cuentas con rol administrador) | `GET /api/v1/usuarios`, `usuario_service.listar` | `test_usuarios_admin.py::test_listar_y_filtrar_usuarios_solo_admin` |
+| §5.4 (habilitar/deshabilitar, sin borrar) | `PATCH /api/v1/usuarios/{id_usuario}`, `usuario_service.actualizar_habilitado` | `test_usuarios_admin.py::test_deshabilitar_paciente_corta_el_acceso` |
+| RNF-03 (permisos server-side) | `require_roles(ADMINISTRADOR)` en `/usuarios` | `test_usuarios_admin.py::test_no_admin_no_puede_listar` |
+| RF-18 (médico con turnos futuros no se deshabilita, `medico.activo` coherente) | `usuario_service._turnos_futuros`, espejo de `Medico.activo` | `test_usuarios_admin.py::test_deshabilitar_medico_con_turnos_futuros_falla`, `test_deshabilitar_medico_sincroniza_activo` |
+| RF-19 (auditoría de alta/baja de cuentas) | `Accion.HABILITACION_USUARIO`, `Accion.DESHABILITACION_USUARIO` | `test_usuarios_admin.py::test_audita_habilitacion_y_deshabilitacion` |
+| P-07 (cuenta deshabilitada no accede) | `deps.get_current_user` (403 con token vigente), login 401 uniforme (C1) | `test_usuarios_admin.py::test_deshabilitar_paciente_corta_el_acceso` |
+| UI `/admin` pestaña Usuarios | `frontend/src/features/admin/UsuariosPanel.tsx`, `admin/api.ts` | `frontend/src/features/admin/AdminPage.test.tsx` |
+
 ### Verificación de seguridad y soporte (P-29, P-45)
 
 | Requisito | Implementación | Test |
@@ -179,6 +191,7 @@ tests de las páginas cubren el mensaje local y los del backend el `400 VALIDACI
 | RF-02, RF-07, RF-09, RF-10, RF-11, RF-12, RF-15, RF-16, RN-15..RN-19 (Portal Recepción: sala de espera con orden por prioridad y tolerancia, turnos RESERVADO de hoy con registro de llegada, búsqueda en vivo por DNI/nombre sin respuestas desactualizadas, alta rápida paciente, reserva, cancelación con motivo, ausencias, usuario rojo) | `frontend/src/features/recepcion/RecepcionPage.tsx`, `recepcion/api.ts`, `lib/dates.ts` | `RecepcionPage.test.tsx` |
 | RF-13, RF-14, RN-23, RN-24 (Portal Médico: agenda limitada al día actual en `America/Argentina/Buenos_Aires`, registro de atención EN_ESPERA -> ATENDIDO, notas clínicas de seguimiento, horarios en solo lectura) | `frontend/src/features/medico/MedicoPage.tsx`, `medico/api.ts`, `lib/dates.ts` | `MedicoPage.test.tsx` |
 | RF-17, CU-09 (Portal Administración: días, franjas y duración de turno por profesional) | `frontend/src/features/admin/AdminPage.tsx`, `medico/api.ts` (`obtenerHorarios`/`configurarHorarios`) | `AdminPage.test.tsx` |
+| §5.4 (Portal Administración: filtros de cuentas y baja lógica) | `frontend/src/features/admin/UsuariosPanel.tsx`, `admin/api.ts` | `AdminPage.test.tsx` |
 | Navegación por rol y dashboard | `frontend/src/components/layout/AppShell.tsx`, `frontend/src/features/inicio/InicioPage.tsx`, `frontend/src/App.tsx` | `App.test.tsx`, `PrimerIngresoPage.test.tsx` |
 | Contratos OpenAPI tipados, modales accesibles y skeletons UI/UX (PR 4, PR 5, PR 6) | `src/api/schema.d.ts`, `openapi-typescript`, `ModalConfirmacion.tsx`, `Skeleton.tsx` | `RecepcionPage.test.tsx`, `App.test.tsx` |
 
@@ -206,8 +219,9 @@ Decisiones con impacto en trazabilidad:
 | RF-11, RF-12, RF-13 | `llegada_service`, `turno_service`, `domain/orden_atencion` |
 | RF-14 | `nota_service` |
 | RF-15, RF-16 | `turno_service`, `restriccion_service` |
-| RF-17, RF-18 | `agenda_service` |
-| RF-19 | `auditoria_service` |
+| RF-17 | `agenda_service` |
+| RF-18 | `agenda_service`, `usuario_service` (baja de profesionales) |
+| RF-19 | `auditoria_service`, `usuario_service` |
 | RF-21, RF-22, RF-23 | `auth_service`, `notificacion_service` |
 | RF-24, RF-25, RF-26, RF-27 | `cancelacion_service`, `turno_service`, `agenda_service`, rate limit |
 

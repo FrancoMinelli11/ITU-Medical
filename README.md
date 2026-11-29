@@ -25,8 +25,8 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
   - Portal de Administración: gestión de los horarios de atención de todos los profesionales (días, franjas y duración de turno) desde `/admin`.
   - Navegación responsive por roles, guard de rutas, manejo de errores RFC 7807 y suite de pruebas con MSW.
 - **Pruebas y CI**:
-  - 222 tests backend en `pytest` (100% passing).
-  - 55 tests frontend en `vitest` (100% passing).
+  - 231 tests backend en `pytest` (100% passing).
+  - 56 tests frontend en `vitest` (100% passing).
   - GitHub Actions CI verde en todos los builds, verificaciones y tests.
 
 ## Autenticación
@@ -40,6 +40,7 @@ las decisiones de diseño de la FASE 2, en [`docs/diseno.md`](docs/diseno.md).
 | Logout | `POST /api/v1/auth/logout` con `X-CSRF-Token` → revoca la familia y borra cookies |
 | Registro web | `POST /api/v1/auth/registro` `{dni, email, password, nombre, apellido, ...}` → `201`; no envía correo de verificación y permite reservar de inmediato |
 | Pacientes | `GET/POST /api/v1/pacientes` y `GET/PATCH /api/v1/pacientes/{id}` con rol recepción/administrador |
+| Cuentas | `GET /api/v1/usuarios` y `PATCH /api/v1/usuarios/{id}` (`{habilitado}`) con rol administrador; la baja es lógica y auditada |
 | Recuperar contraseña | `POST /api/v1/auth/recuperar-password` `{email, dni}` → `200` genérico; el enlace llega a Mailpit (3 solicitudes/hora) |
 | Restablecer | `POST /api/v1/auth/restablecer-password` `{token, password}` → `200`; revoca todas las sesiones |
 | Cambiar contraseña | `POST /api/v1/auth/cambiar-password` `{password_actual, password_nueva}` con Bearer + CSRF → `204` |
@@ -64,14 +65,14 @@ para que el SPA pueda leerla desde cualquier pantalla.
 | `/turnos/reservar` | paciente | Reserva de turnos por especialidad, profesional, fecha y horario disponible |
 | `/recepcion` | recepción, admin | Sala de espera en vivo ordenada por prioridad, búsqueda en vivo por DNI/nombre con autocompletado, alta de pacientes, cancelaciones rápidas, ausencias y Usuario Rojo |
 | `/medico` | médico, admin | Agenda de turnos asignados del día, registro de atención, notas clínicas y consulta de horarios en solo lectura |
-| `/admin` | admin | Gestión de los horarios de atención de todos los profesionales (días, franjas y duración) |
+| `/admin` | admin | Pestaña **Agendas**: horarios de todos los profesionales; pestaña **Usuarios**: cuentas, filtros y habilitar/deshabilitar |
 | `/primer-ingreso` | sesión con cambio pendiente | CU-13, encierra al usuario hasta cambiarla |
 | `/cambiar-password` | sesión | Cambio voluntario (revoca las sesiones abiertas) |
 
 ```bash
 curl.exe -i -c cookies.txt http://localhost:8000/api/v1/auth/csrf
 curl.exe -i -b cookies.txt -c cookies.txt -X POST http://localhost:8000/api/v1/auth/login ^
-  -H "Content-Type: application/json" -d "{\"dni\":\"20000001\",\"password\":\"Paciente123!\"}"
+  -H "Content-Type: application/json" -d "{\"identificador\":\"20000001\",\"password\":\"Paciente123!\"}"
 ```
 
 ## Requisitos

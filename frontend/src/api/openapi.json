@@ -2753,6 +2753,181 @@
           }
         }
       }
+    },
+    "/api/v1/usuarios": {
+      "get": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Listar cuentas (Administrador)",
+        "operationId": "listar_api_v1_usuarios_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "DNI, nombre, apellido o correo",
+              "title": "Q"
+            },
+            "description": "DNI, nombre, apellido o correo"
+          },
+          {
+            "name": "rol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RolUsuario"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por rol",
+              "title": "Rol"
+            },
+            "description": "Filtrar por rol"
+          },
+          {
+            "name": "habilitado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por cuentas habilitadas o deshabilitadas",
+              "title": "Habilitado"
+            },
+            "description": "Filtrar por cuentas habilitadas o deshabilitadas"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagina_UsuarioAdminOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{id_usuario}": {
+      "patch": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Habilitar o deshabilitar una cuenta (Administrador)",
+        "description": "Deshabilitar corta el acceso en el siguiente request y revoca el refresh.",
+        "operationId": "actualizar_api_v1_usuarios__id_usuario__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_usuario",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id Usuario"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioAdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4004,6 +4179,46 @@
         ],
         "title": "Pagina[PacienteOut]"
       },
+      "Pagina_UsuarioAdminOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsuarioAdminOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page Size"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "pages"
+        ],
+        "title": "Pagina[UsuarioAdminOut]"
+      },
       "PrimerIngresoRequest": {
         "properties": {
           "password_nueva": {
@@ -4892,6 +5107,74 @@
         ],
         "title": "TurnosListResponse"
       },
+      "UsuarioAdminOut": {
+        "properties": {
+          "id_usuario": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id Usuario"
+          },
+          "dni": {
+            "type": "string",
+            "title": "Dni"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "apellido": {
+            "type": "string",
+            "title": "Apellido"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolUsuario"
+          },
+          "habilitado": {
+            "type": "boolean",
+            "title": "Habilitado"
+          },
+          "debe_cambiar_password": {
+            "type": "boolean",
+            "title": "Debe Cambiar Password"
+          },
+          "fecha_creacion": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha Creacion"
+          },
+          "ultimo_login": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Login"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_usuario",
+          "dni",
+          "email",
+          "nombre",
+          "apellido",
+          "rol",
+          "habilitado",
+          "debe_cambiar_password",
+          "fecha_creacion",
+          "ultimo_login"
+        ],
+        "title": "UsuarioAdminOut",
+        "description": "Vista de administración: incluye estado y rol, nunca el hash."
+      },
       "UsuarioOut": {
         "properties": {
           "id_usuario": {
@@ -4969,6 +5252,21 @@
           "debe_cambiar_password"
         ],
         "title": "UsuarioOut"
+      },
+      "UsuarioUpdate": {
+        "properties": {
+          "habilitado": {
+            "type": "boolean",
+            "title": "Habilitado"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "habilitado"
+        ],
+        "title": "UsuarioUpdate",
+        "description": "Único campo mutable desde la administración: habilitar o deshabilitar.\n\nNo se permite borrar cuentas: los turnos y la auditoría las referencian\n(`ondelete` por defecto) y la baja lógica preserva la trazabilidad."
       },
       "ValidationError": {
         "properties": {

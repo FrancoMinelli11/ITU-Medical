@@ -7,6 +7,8 @@ import { Status } from "@/components/ui/Status";
 import { mensajeDeError } from "@/lib/problem";
 import { type HorarioItem, type HorarioOut, type MedicoOut, medicoApi } from "@/features/medico/api";
 
+import { UsuariosPanel } from "./UsuariosPanel";
+
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
 function horaCorta(t: string): string {
@@ -271,64 +273,97 @@ function PanelAgendaMedico({ medico }: { medico: MedicoOut }) {
 // ─── Página de Administración ─────────────────────────────────────────────────
 
 export function AdminPage() {
+  const [pestana, setPestana] = useState<"agendas" | "usuarios">("agendas");
   const [medicos, setMedicos] = useState<MedicoOut[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (pestana !== "agendas") return;
+    let cancelado = false;
+
     async function cargar() {
       setCargando(true);
       try {
         const res = await medicoApi.listarMedicos();
-        setMedicos(res);
+        if (!cancelado) setMedicos(res);
       } catch (err) {
-        setError(mensajeDeError(err));
+        if (!cancelado) setError(mensajeDeError(err));
       } finally {
-        setCargando(false);
+        if (!cancelado) setCargando(false);
       }
     }
     void cargar();
-  }, []);
+    return () => {
+      cancelado = true;
+    };
+  }, [pestana]);
+
+  const esAgendas = pestana === "agendas";
 
   return (
     <>
       <div className="page-title">
         <div>
           <p>ITU MEDICAL</p>
-          <h1>Administración de Agendas</h1>
+          <h1>{esAgendas ? "Administración de Agendas" : "Administración de Usuarios"}</h1>
           <span>
-            Configurá los horarios de atención habitual de cada profesional. Los turnos disponibles
-            se generan automáticamente a partir de estas configuraciones.
+            {esAgendas
+              ? "Configurá los horarios de atención habitual de cada profesional. Los turnos disponibles se generan automáticamente a partir de estas configuraciones."
+              : "Habilitá o deshabilitá cuentas de pacientes, recepción, médicos y administración. Las cuentas no se eliminan: se conserva todo el historial."}
           </span>
         </div>
       </div>
 
-      {error && <Alerta tipo="error">{error}</Alerta>}
+      <div className="admin-tabs">
+        <button
+          type="button"
+          className={esAgendas ? "active" : ""}
+          onClick={() => setPestana("agendas")}
+        >
+          Agendas médicas
+        </button>
+        <button
+          type="button"
+          className={!esAgendas ? "active" : ""}
+          onClick={() => setPestana("usuarios")}
+        >
+          Usuarios
+        </button>
+      </div>
 
-      <section className="panel">
-        <div className="panel-head">
-          <div>
-            <h2>Profesionales y sus horarios</h2>
-            <p>Expandí cada médico para ver y editar su agenda semanal.</p>
-          </div>
-        </div>
+      {!esAgendas ? (
+        <UsuariosPanel />
+      ) : (
+        <>
+          {error && <Alerta tipo="error">{error}</Alerta>}
 
-        <div className="p-6 space-y-3">
-          {cargando ? (
-            <>
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </>
-          ) : medicos.length === 0 ? (
-            <p className="text-sm text-slate-500 italic">
-              No hay profesionales cargados en el sistema.
-            </p>
-          ) : (
-            medicos.map((m) => <PanelAgendaMedico key={m.id_medico} medico={m} />)
-          )}
-        </div>
-      </section>
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Profesionales y sus horarios</h2>
+                <p>Expandí cada médico para ver y editar su agenda semanal.</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-3">
+              {cargando ? (
+                <>
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                </>
+              ) : medicos.length === 0 ? (
+                <p className="text-sm text-slate-500 italic">
+                  No hay profesionales cargados en el sistema.
+                </p>
+              ) : (
+                medicos.map((m) => <PanelAgendaMedico key={m.id_medico} medico={m} />)
+              )}
+            </div>
+          </section>
+        </>
+      )}
     </>
   );
 }

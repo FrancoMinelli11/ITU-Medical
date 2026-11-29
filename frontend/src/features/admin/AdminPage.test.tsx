@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -98,5 +98,76 @@ describe("AdminPage", () => {
         },
       ],
     });
+  });
+
+  it("lista cuentas y deshabilita un usuario con confirmación", async () => {
+    const user = userEvent.setup();
+    simularCookieCsrf();
+    let cuerpoPatch: unknown;
+    let pacienteHabilitado = true;
+
+    const ADMIN = {
+      ...usuarioDemo({ rol: "ADMINISTRADOR", nombre: "Admin", apellido: "General" }),
+      habilitado: true,
+      fecha_creacion: "2026-01-01T00:00:00Z",
+    };
+    const PACIENTE = {
+      id_usuario: "22222222-2222-2222-2222-222222222222",
+      dni: "30111222",
+      email: "ana@example.com",
+      nombre: "Ana",
+      apellido: "Pérez",
+      rol: "PACIENTE",
+      habilitado: true,
+      debe_cambiar_password: false,
+      fecha_creacion: "2026-01-02T00:00:00Z",
+      ultimo_login: null,
+    };
+
+    server.use(
+      http.post("*/api/v1/auth/refresh", () =>
+        HttpResponse.json(
+          refreshDemo(usuarioDemo({ rol: "ADMINISTRADOR", nombre: "Admin" })),
+        ),
+      ),
+      http.get("*/api/v1/medicos", () => HttpResponse.json({ total: 0, items: [] })),
+      http.get("*/api/v1/usuarios", () =>
+        HttpResponse.json({
+          total: 2,
+          page: 1,
+          page_size: 100,
+          pages: 1,
+          items: [ADMIN, { ...PACIENTE, habilitado: pacienteHabilitado }],
+        }),
+      ),
+      http.patch("*/api/v1/usuarios/22222222-2222-2222-2222-222222222222", async ({ request }) => {
+        cuerpoPatch = await request.json();
+        pacienteHabilitado = false;
+        return HttpResponse.json({ ...PACIENTE, habilitado: false });
+      }),
+    );
+
+    renderApp("/admin");
+
+    await user.click(await screen.findByRole("button", { name: /usuarios/i }));
+
+    expect(
+      await screen.findByRole("heading", { name: /administración de usuarios/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/ana pérez/i)).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /deshabilitar cuenta de ana pérez/i }),
+    );
+
+    const dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).getByText(/no va a poder iniciar sesión/i)).toBeInTheDocument();
+    await user.click(within(dialogo).getByRole("button", { name: /^deshabilitar$/i }));
+
+    expect(cuerpoPatch).toEqual({ habilitado: false });
+    expect(
+      await screen.findByText(/cuenta de ana pérez deshabilitada/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/^deshabilitada$/i)).toBeInTheDocument();
   });
 });

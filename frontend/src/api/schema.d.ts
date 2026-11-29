@@ -759,6 +759,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar cuentas (Administrador) */
+        get: operations["listar_api_v1_usuarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios/{id_usuario}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Habilitar o deshabilitar una cuenta (Administrador)
+         * @description Deshabilitar corta el acceso en el siguiente request y revoca el refresh.
+         */
+        patch: operations["actualizar_api_v1_usuarios__id_usuario__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1272,6 +1309,19 @@ export interface components {
             /** Pages */
             pages: number;
         };
+        /** Pagina[UsuarioAdminOut] */
+        Pagina_UsuarioAdminOut_: {
+            /** Items */
+            items: components["schemas"]["UsuarioAdminOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Pages */
+            pages: number;
+        };
         /**
          * PrimerIngresoRequest
          * @description CU-13: la sesión ya está autenticada con la contraseña temporal.
@@ -1624,6 +1674,37 @@ export interface components {
             /** Tamano Pagina */
             tamano_pagina: number;
         };
+        /**
+         * UsuarioAdminOut
+         * @description Vista de administración: incluye estado y rol, nunca el hash.
+         */
+        UsuarioAdminOut: {
+            /**
+             * Id Usuario
+             * Format: uuid
+             */
+            id_usuario: string;
+            /** Dni */
+            dni: string;
+            /** Email */
+            email: string;
+            /** Nombre */
+            nombre: string;
+            /** Apellido */
+            apellido: string;
+            rol: components["schemas"]["RolUsuario"];
+            /** Habilitado */
+            habilitado: boolean;
+            /** Debe Cambiar Password */
+            debe_cambiar_password: boolean;
+            /**
+             * Fecha Creacion
+             * Format: date-time
+             */
+            fecha_creacion: string;
+            /** Ultimo Login */
+            ultimo_login: string | null;
+        };
         /** UsuarioOut */
         UsuarioOut: {
             /**
@@ -1648,6 +1729,17 @@ export interface components {
             telefono?: string | null;
             /** Fecha Nacimiento */
             fecha_nacimiento?: string | null;
+        };
+        /**
+         * UsuarioUpdate
+         * @description Único campo mutable desde la administración: habilitar o deshabilitar.
+         *
+         *     No se permite borrar cuentas: los turnos y la auditoría las referencian
+         *     (`ondelete` por defecto) y la baja lógica preserva la trazabilidad.
+         */
+        UsuarioUpdate: {
+            /** Habilitado */
+            habilitado: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -3306,6 +3398,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestriccionEstadoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_v1_usuarios_get: {
+        parameters: {
+            query?: {
+                /** @description DNI, nombre, apellido o correo */
+                q?: string | null;
+                /** @description Filtrar por rol */
+                rol?: components["schemas"]["RolUsuario"] | null;
+                /** @description Filtrar por cuentas habilitadas o deshabilitadas */
+                habilitado?: boolean | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pagina_UsuarioAdminOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actualizar_api_v1_usuarios__id_usuario__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_usuario: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsuarioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdminOut"];
                 };
             };
             /** @description Validation Error */
